@@ -165,7 +165,8 @@ final class ThumbnailCache {
     private let cache = NSCache<NSString, NSImage>()
 
     init() {
-        cache.countLimit = 160
+        // Window rows (up to the 150-entry Hub retention) plus menu icons, each cached per size.
+        cache.countLimit = 400
     }
 
     func thumbnail(for event: ClipboardEvent, maxPixelSize: Int) -> NSImage? {

@@ -99,6 +99,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         return line.count > Self.maxMenuTitle ? String(line.prefix(Self.maxMenuTitle - 1)) + "…" : line
     }
 
+    private static let maxMenuHistoryItems = 30
+
     private func historyItem() -> NSMenuItem {
         let item = NSMenuItem(title: model.t("history.section"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
@@ -108,7 +110,8 @@ final class StatusMenuController: NSObject, NSMenuDelegate {
         if model.history.isEmpty {
             submenu.addItem(disabled(model.t("history.none")))
         }
-        for event in model.history {
+        // The menu stays short; the history window shows the full display limit.
+        for event in model.history.prefix(Self.maxMenuHistoryItems) {
             let source = event.sourceIp ?? event.sourceDeviceId ?? model.t("devices.unknownIp")
             let title = truncated("\(source) \(L10n.preview(of: event, language: model.settings.language))")
             // Choosing an item pastes into the app that was frontmost when the menu opened.
