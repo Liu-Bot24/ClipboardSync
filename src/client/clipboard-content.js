@@ -39,7 +39,11 @@ export function imageSnapshot(pngBuffer) {
 
 export function eventPreview(event, maxLength = 42) {
   if (event.contentType === 'text/plain') {
-    const compact = event.content.replace(/\s+/g, ' ').trim();
+    const text = event.content;
+    const prefixLength = Number.isSafeInteger(maxLength) && maxLength > 0 ? Math.max(128, 2 * maxLength) : text.length;
+    let compact = text.slice(0, prefixLength).replace(/\s+/g, ' ').trim();
+    // If whitespace consumed the prefix, the rest may still change the label.
+    if (compact.length <= maxLength && prefixLength < text.length) compact = text.replace(/\s+/g, ' ').trim();
     return compact.length > maxLength ? `${compact.slice(0, maxLength - 1)}...` : compact || '(空文本)';
   }
   return '图片';

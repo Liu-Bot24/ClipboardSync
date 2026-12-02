@@ -28,3 +28,16 @@ test('eventPreview keeps menu labels compact', () => {
   assert.equal(eventPreview({ contentType: 'text/plain', content: 'one\n two   three' }), 'one two three');
   assert.equal(eventPreview({ contentType: 'image/png', content: 'AQID', byteLength: 3 }), '图片');
 });
+
+// 7ff42e8 introduced these preview semantics; 0251ceb caches the resulting history UI.
+test('bounded previews equal full whitespace normalization over sizes and Unicode boundaries', () => {
+  const pieces = ['x', '📋', '\ud800', '\u00a0\r\n', '\t', '\u3000', '汉字', ' '.repeat(137)];
+  for (let seed = 0; seed < 96; seed++) {
+    const text = Array.from({ length: seed + 1 }, (_, i) => pieces[(i * 3 + seed) % pieces.length]).join('');
+    const compact = text.replace(/\s+/g, ' ').trim();
+    for (const limit of [-1, 0, 1, 2, 2.5, 42, 64, 127, 129, Infinity, NaN]) {
+      const expected = compact.length > limit ? compact.slice(0, limit - 1) + '...' : compact || '(空文本)';
+      assert.equal(eventPreview({ contentType: 'text/plain', content: text }, limit), expected);
+    }
+  }
+});
