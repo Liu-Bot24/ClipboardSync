@@ -25,6 +25,28 @@ async function withTempStore(fn) {
   }
 }
 
+// 2f00320 superseded the eaaba2c content heuristic: an operation's source, ID and target set matter.
+test('receipt identity survives target permutations and restart while independent copies commit', async () => {
+  await withTempStore(async (historyPath) => {
+    const options = { maxHistoryEntries: 60 };
+    let store = new EventStore(historyPath, options);
+    await store.ready();
+    const orders = [['b','c','d'], ['b','d','c'], ['c','b','d'], ['c','d','b'], ['d','b','c'], ['d','c','b']];
+    for (let i = 0; i < 8; i++) {
+      for (const sourceDeviceId of ['left', 'right']) {
+        const event = { ...baseEvent, clientEventId: 'op-' + i, sourceDeviceId, targetDeviceIds: orders[0] };
+        assert.ok(await store.append(event));
+        for (const targetDeviceIds of orders) assert.equal(await store.append({ ...event, targetDeviceIds }), null);
+        await assert.rejects(store.append({ ...event, targetDeviceIds: ['b'] }), /different event/);
+      }
+      store = new EventStore(historyPath, options);
+      await store.ready();
+      assert.equal(await store.append({ ...baseEvent, clientEventId: 'op-' + i, sourceDeviceId: 'left', targetDeviceIds: orders[5] }), null);
+    }
+    assert.deepEqual(store.recent(60).map((e) => e.sequence), Array.from({ length: 16 }, (_, i) => i + 1));
+  });
+});
+
 test('EventStore appends events with identity and sequence metadata', async () => {
   await withTempStore(async (historyPath) => {
     const store = new EventStore(historyPath, { maxHistoryEntries: 10 });

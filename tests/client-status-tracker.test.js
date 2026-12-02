@@ -14,6 +14,35 @@ function harness() {
   return h;
 }
 
+// 576a235: repeated transient errors used to rebuild the tray until another connection event.
+test('status display and notification count follow every four-step transition', () => {
+  const actions = ['connected', 'disconnected', 'clipboard-error', 'expire'];
+  for (let code = 0; code < actions.length ** 4; code++) {
+    const h = harness();
+    let connection = 'starting', transient = null, changes = 0;
+    for (let step = 0; step < 4; step++) {
+      const action = actions[Math.floor(code / 4 ** step) % 4];
+      if (action === 'expire') {
+        if (transient) { h.expire(); changes++; }
+        transient = null;
+      } else {
+        h.tracker.set({ state: action });
+        if (action === 'clipboard-error') {
+          if (!transient) changes++;
+          transient = action;
+        } else {
+          connection = action;
+          transient = null;
+          changes++;
+        }
+      }
+      assert.equal(h.tracker.current.state, transient ?? connection);
+      assert.equal(h.timers.size, transient ? 1 : 0);
+      assert.equal(h.changes.length, changes);
+    }
+  }
+});
+
 test('StatusTracker restores the connection state after a transient error expires', () => {
   const h = harness();
   h.tracker.set({ state: 'connected' });

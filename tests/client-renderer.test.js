@@ -725,6 +725,29 @@ test('history renderer ignores an initial snapshot that completes after a live s
   assert.equal(document.querySelector('#history').children[0].children[1]?.textContent, 'new record');
 });
 
+// b2c64af: an old save response or broadcast must not consume edits made after submission.
+test('pending saves in every completion order preserve the newest dirty draft', async () => {
+  for (const order of [[0,1,2], [0,2,1], [1,0,2], [1,2,0], [2,0,1], [2,1,0]]) {
+    for (const failMiddle of [false, true]) {
+      const gates = [draftDeferred(), draftDeferred(), draftDeferred()];
+      let submitted = 0;
+      const h = await draftHarness(() => gates[submitted++].promise);
+      const saves = [];
+      for (let i = 0; i < 3; i++) {
+        await h.edit('hubUrl', 'http://draft-' + i + '.example');
+        saves.push(h.el('saveConnection').dispatch('click'));
+      }
+      await h.edit('hubUrl', 'http://latest.example');
+      for (const i of order) {
+        h.publish(savedState({ hubUrl: 'http://broadcast.example' }));
+        gates[i].resolve(savedState({ hubUrl: 'http://draft-' + i + '.example' }, { settingsSaved: !(failMiddle && i === 1) }));
+        await saves[i];
+        assert.equal(h.el('hubUrl').value, 'http://latest.example');
+      }
+    }
+  }
+});
+
 test('ui renderer preserves unsaved connection and ignore edits across state refreshes', async () => {
   let stateListener;
   const document = await runRenderer('ui-renderer.js', {

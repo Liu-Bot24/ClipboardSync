@@ -82,6 +82,25 @@ test('uiHistoryEvent uses native thumbnails for larger image history when availa
   assert.equal(event.imagePreviewSrc, `data:image/png;base64,${Buffer.from('thumb').toString('base64')}`);
 });
 
+// 0251ceb: repeated status updates must not decode all the same images again.
+test('preview decoding follows unique retained image identities across refresh orders', () => {
+  const cache = new Map();
+  let decodes = 0;
+  const nativeImage = { createFromBuffer() {
+    decodes++;
+    return { isEmpty: () => false, getSize: () => ({ width: 1, height: 1 }), toPNG: () => Buffer.from('preview') };
+  } };
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP8z8AARQAFAAHeAitJAAAAAElFTkSuQmCC';
+  const seen = new Set();
+  for (let round = 1; round <= 9; round++) for (let index = 0; index < 17; index++) {
+    const id = 'image-' + ((round * index) % 17);
+    const input = { id, sha256: 'fixture', contentType: 'image/png', encoding: 'base64', content: png };
+    assert.equal(uiHistoryEvent(input, { cache, nativeImage }).imagePreviewSrc, 'data:image/png;base64,cHJldmlldw==');
+    seen.add(id);
+    assert.equal(decodes, seen.size);
+  }
+});
+
 test('uiHistoryEvent reuses cached image previews for the same history event', () => {
   let decodeCount = 0;
   const cache = new Map();

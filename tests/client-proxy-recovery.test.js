@@ -33,6 +33,32 @@ function harness(t) {
   return h;
 }
 
+// b2c64af: a crashed proxy's queued callbacks must not revive a retired owner.
+test('obsolete exits and recovery callbacks remain inert across repeated switches', async (t) => {
+  for (const stop of [true, false]) for (const callbacksFirst of [true, false]) {
+    const h = harness(t);
+    await h.start();
+    const stale = [];
+    for (let i = 0; i < 8; i++) {
+      const child = h.children.at(-1);
+      h.crash(child);
+      const timer = h.takeTimer();
+      stale.push([child, timer]);
+      await h.start('http://192.0.2.' + (30 + i) + ':8787');
+    }
+    if (stop) await h.manager.stop();
+    const count = h.children.length;
+    for (const [child, timer] of stale.reverse()) {
+      if (callbacksFirst) await timer.callback();
+      h.crash(child);
+      if (!callbacksFirst) await timer.callback();
+    }
+    assert.equal(h.children.length, count);
+    assert.equal(h.timers.size, 0);
+    assert.equal(h.children.filter((child) => child.exitCode === null).length, stop ? 0 : 1);
+  }
+});
+
 test('proxy recovers an unexpected exit after listening without changing its upstream', async t => {
   const h = harness(t);
   assert.equal((await h.start()).hubUrl, MAC_LOCAL_PROXY_HUB_URL);
