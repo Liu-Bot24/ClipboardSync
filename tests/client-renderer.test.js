@@ -36,6 +36,12 @@ class FakeElement {
     this.children = [...children];
   }
 
+  replaceChild(child, previous) {
+    const index = this.children.indexOf(previous);
+    assert.notEqual(index, -1);
+    this.children[index] = child;
+  }
+
   addEventListener(type, listener) {
     this.listeners[type] ||= [];
     this.listeners[type].push(listener);
@@ -663,6 +669,47 @@ for (const stateFirst of [true, false]) test(`S4: clear completion preserves new
   resolveClear({ cleared: true }); await clicked;
   if (!stateFirst) publish(newer);
   assert.equal(document.querySelector('#history').children[0].children[1].textContent, 'new record');
+});
+
+// 0251ceb: history previews must survive unrelated state updates without re-creating images.
+test('history buttons preserve previews, order and selection over generated panel states', async () => {
+  let publish;
+  let selected;
+  const document = await runRenderer('history-renderer.js', {
+    ids: ['history', 'historyStatus', 'historyAlwaysOnTop', 'refreshHistory', 'clearHistory'],
+    clipboardSync: { onState: (fn) => { publish = fn; }, getState: async () => ({ settings: {}, history: [] }),
+      applyHistory: async (id) => { selected = id; } }
+  });
+  const list = document.querySelector('#history');
+  for (let step = 0; step < 40; step++) {
+    const settings = { language: step % 3 ? 'en' : 'zh-CN' };
+    const history = Array.from({ length: step % 6 }, (_, i) => ({
+      id: String((step % 2 ? i : 5 - i)), sourceIp: 'source-' + (step % 4),
+      contentType: i % 2 ? 'text/plain' : 'image/png', preview: 'preview-' + step,
+      imagePreviewSrc: 'data:image/png;base64,' + (step % 2 ? 'AAAA' : 'BBBB')
+    }));
+    publish({ settings, history });
+    if (!history.length) {
+      assert.match(list.children[0].className, /empty/);
+      continue;
+    }
+    const buttons = [...list.children];
+    for (const [i, event] of history.entries()) {
+      const button = buttons[i];
+      assert.equal(button.children[0].textContent, event.sourceIp);
+      if (event.contentType === 'text/plain') assert.equal(button.children[1].textContent, event.preview);
+      else assert.equal(button.find((element) => element.tagName === 'IMG').src, event.imagePreviewSrc);
+      await button.dispatch('click');
+      assert.equal(selected, event.id);
+    }
+    publish(structuredClone({ settings, history }));
+    buttons.forEach((button, i) => assert.equal(list.children[i], button));
+    const edited = structuredClone(history);
+    edited[0].sourceIp = 'edited';
+    publish({ settings, history: edited });
+    assert.equal(list.children[0].children[0].textContent, 'edited');
+    buttons.slice(1).forEach((button, i) => assert.equal(list.children[i + 1], button));
+  }
 });
 
 test('history renderer ignores an initial snapshot that completes after a live state', async () => {

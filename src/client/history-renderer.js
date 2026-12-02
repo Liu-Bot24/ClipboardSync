@@ -5,7 +5,8 @@ const historyEl = document.querySelector('#history');
 const historyStatusEl = document.querySelector('#historyStatus');
 const historyAlwaysOnTopEl = document.querySelector('#historyAlwaysOnTop');
 const clearHistoryEl = document.querySelector('#clearHistory');
-let lastHistoryRender = null;
+let renderedLanguage;
+let renderedEvents = [];
 const historyNodes = new Map();
 let receivedLiveState = false;
 
@@ -35,7 +36,7 @@ function applyTranslations() {
 }
 
 function setHistoryStatus(text) {
-  if (historyStatusEl) {
+  if (historyStatusEl && historyStatusEl.textContent !== text) {
     historyStatusEl.textContent = text;
   }
 }
@@ -45,14 +46,27 @@ function historyLimitLabel() {
   return tr('history.latest', { limit: Number.isSafeInteger(limit) && limit > 0 ? limit : 30 });
 }
 
+function sameHistoryRow(previous, event) {
+  return previous && previous.id === event.id && previous.contentType === event.contentType &&
+    previous.sourceIp === event.sourceIp && previous.sourceDeviceId === event.sourceDeviceId &&
+    previous.preview === event.preview && previous.imagePreviewSrc === event.imagePreviewSrc;
+}
+
 function renderHistory() {
-  const renderKey = JSON.stringify([currentLanguage, currentState?.history || []]);
-  if (renderKey === lastHistoryRender) return;
-  lastHistoryRender = renderKey;
-  const currentIds = new Set((currentState?.history || []).map((event) => event.id));
+  const events = currentState.history;
+  const sameOrder = renderedLanguage === currentLanguage && events.length === renderedEvents.length &&
+    events.every((event, i) => event.id === renderedEvents[i].id);
+  if (renderedLanguage !== currentLanguage) {
+    historyNodes.clear();
+    renderedLanguage = currentLanguage;
+  } else if (sameOrder && events.every((event, i) => sameHistoryRow(renderedEvents[i], event))) {
+    return;
+  }
+  renderedEvents = events;
+  const currentIds = new Set(events.map((event) => event.id));
   for (const id of historyNodes.keys()) if (!currentIds.has(id)) historyNodes.delete(id);
-  historyEl.replaceChildren();
-  if (!currentState || currentState.history.length === 0) {
+  if (!sameOrder) historyEl.replaceChildren();
+  if (events.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'empty history-empty';
     empty.textContent = tr('history.none');
@@ -60,11 +74,10 @@ function renderHistory() {
     return;
   }
 
-  for (const event of currentState.history) {
-    const key = JSON.stringify([currentLanguage, event]);
+  for (const [index, event] of events.entries()) {
     const cached = historyNodes.get(event.id);
-    if (cached?.key === key) {
-      historyEl.append(cached.button);
+    if (sameHistoryRow(cached?.event, event)) {
+      if (!sameOrder) historyEl.append(cached.button);
       continue;
     }
     const button = document.createElement('button');
@@ -111,8 +124,9 @@ function renderHistory() {
     }
 
     button.append(ip, preview);
-    historyNodes.set(event.id, { key, button });
-    historyEl.append(button);
+    historyNodes.set(event.id, { event, button });
+    if (sameOrder) historyEl.replaceChild(button, historyEl.children[index]);
+    else historyEl.append(button);
   }
 }
 
@@ -122,23 +136,21 @@ function renderSettings() {
   }
 }
 
+function applyState(state) {
+  currentState = state;
+  currentLanguage = normalizeLanguage(state.settings?.language);
+  if (currentLanguage !== renderedLanguage) applyTranslations();
+  setHistoryStatus(historyLimitLabel());
+  renderSettings();
+  renderHistory();
+}
+
 window.clipboardSync.onState((state) => {
   receivedLiveState = true;
-  currentState = state;
-  currentLanguage = normalizeLanguage(state.settings?.language);
-  applyTranslations();
-  setHistoryStatus(historyLimitLabel());
-  renderSettings();
-  renderHistory();
+  applyState(state);
 });
 window.clipboardSync.getState().then((state) => {
-  if (receivedLiveState) return;
-  currentState = state;
-  currentLanguage = normalizeLanguage(state.settings?.language);
-  applyTranslations();
-  setHistoryStatus(historyLimitLabel());
-  renderSettings();
-  renderHistory();
+  if (!receivedLiveState) applyState(state);
 });
 document.querySelector('#refreshHistory').addEventListener('click', () => window.clipboardSync.refresh());
 historyAlwaysOnTopEl?.addEventListener('change', () =>
