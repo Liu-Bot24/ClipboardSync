@@ -931,8 +931,7 @@ async function main() {
   hub.on('config', async (nextConfig) => {
     try {
       if (nextConfig?.historyDisplayLimit) {
-        await configStore.update({ historyDisplayLimit: nextConfig.historyDisplayLimit });
-        await refreshHistory();
+        if (await configStore.updateHistoryDisplayLimit(nextConfig.historyDisplayLimit)) await refreshHistory();
         return;
       }
       broadcastState();

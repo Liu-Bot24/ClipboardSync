@@ -72,6 +72,24 @@ test('defaultClientSettings uses the hostname as display name but not as the who
   assert.equal(settings.language, 'zh-CN');
 });
 
+// 3f2e942: compare queued changes to the last committed configuration.
+test('repeated Hub limits refresh only on effective transitions in arrival order', async () => {
+  await withTempConfig(async (dir) => {
+    const store = new ConfigStore(fakeApp(dir), { env: {} });
+    await store.load();
+    const limits = Array.from({ length: 48 }, (_, i) => [30, '30', 5, 'bad', 5, 30, 9][i % 7]);
+    let previous = store.get().historyDisplayLimit;
+    const expected = limits.map((value) => {
+      const next = value === 'bad' ? previous : Number(value);
+      const changed = previous !== next;
+      previous = next;
+      return changed;
+    });
+    assert.deepEqual(await Promise.all(limits.map((value) => store.updateHistoryDisplayLimit(value))), expected);
+    assert.equal(store.get().historyDisplayLimit, previous);
+  });
+});
+
 test('ConfigStore normalizes supported client languages', async () => {
   await withTempConfig(async (dir) => {
     const configPath = join(dir, 'config.json');

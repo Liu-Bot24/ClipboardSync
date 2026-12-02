@@ -174,6 +174,15 @@ export class ConfigStore {
     return this.createdOnLoad;
   }
 
+  async updateHistoryDisplayLimit(value) {
+    let previous;
+    const updated = await this.update((settings) => {
+      previous = settings.historyDisplayLimit;
+      return { historyDisplayLimit: value };
+    });
+    return previous !== updated.historyDisplayLimit;
+  }
+
   async update(patch) {
     const snapshot = typeof patch === 'function' ? patch : structuredClone(patch);
     const operation = this.updateQueue.then(() => this.updateNow(typeof snapshot === 'function' ? snapshot(this.settings) : snapshot));
