@@ -32,9 +32,9 @@ export class ElectronClipboardAdapter {
     this.prepareWrite(event).write();
   }
 
-  prepareWrite(event) {
+  prepareWrite(event, payloadHash) {
     if (event.contentType === 'text/plain') {
-      const hash = hashEventPayload(event);
+      const hash = payloadHash ?? hashEventPayload(event);
       return {
         write: () => this.clipboard.writeText(event.content),
         matches: textMatcher(hash)

@@ -104,9 +104,9 @@ export class ClipboardSyncService {
     operation.resolve(status === 'succeeded');
   }
 
-  beginWrite(event, remote, acceptPrevious = null) {
+  beginWrite(event, remote, acceptPrevious = null, payloadHash) {
     this.invalidatePendingWork();
-    const operation = { event, hash: hashEventPayload(event), remote, acceptPrevious, status: 'pending', controller: new AbortController(),
+    const operation = { event, hash: payloadHash ?? hashEventPayload(event), remote, acceptPrevious, status: 'pending', controller: new AbortController(),
       observedHash: this.lastObservedHash, hasObservation: this.hasLocalBaseline, writeToken: Symbol('clipboard-write') };
     operation.promise = new Promise((resolve) => { operation.resolve = resolve; });
     this.currentWrite = operation;
@@ -211,7 +211,7 @@ export class ClipboardSyncService {
   writeEvent(event, operation) {
     try {
       if (this.clipboard.prepareWrite) {
-        operation.prepared ??= this.clipboard.prepareWrite(event);
+        operation.prepared ??= this.clipboard.prepareWrite(event, operation.hash);
         operation.prepared.write();
       } else {
         this.clipboard.writeEvent(event);
@@ -593,7 +593,7 @@ export class ClipboardSyncService {
           if (current.ok && current.snapshot?.hash === hash && !previousWrite?.hasWritten && this.unconfirmedWrites.length === 0) {
             this.cancelWrite();
           } else {
-            this.beginWrite(event, true, acceptPrevious);
+            this.beginWrite(event, true, acceptPrevious, hash);
           }
         }
       }
@@ -619,7 +619,7 @@ export class ClipboardSyncService {
       targetDeviceIds: event.targetDeviceIds,
       hash
     });
-    this.beginWrite(event, true);
+    this.beginWrite(event, true, null, hash);
   }
 
   applyHistoryEvent(event) {

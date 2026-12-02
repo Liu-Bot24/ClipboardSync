@@ -47,6 +47,26 @@ function harness(t) {
   return h;
 }
 
+// eaaba2c: a confirmed remote copy must never be sent back as a local edit.
+test('received bytes control readback and echo suppression across Unicode inputs', (t) => {
+  const h = harness(t);
+  h.service.devicesProvider = () => [{ deviceId: 'peer' }];
+  h.service.clipboard.prepareWrite = (event, computedHash) => {
+    assert.equal(computedHash, textSnapshot(event.content).hash);
+    return { write: () => h.service.clipboard.writeEvent(event), matches: (value) => value?.hash === computedHash };
+  };
+  for (let i = 0; i < 36; i++) {
+    const content = ['a', '剪贴板', '📋', '\u0000', '\ud800', '\r\n'][i % 6].repeat(i + 1);
+    h.service.applyRemoteEvent({ ...remote(content), sha256: 'ignored-' + i });
+    assert.equal(h.value.content, content);
+    h.service.pollLocalClipboard();
+    assert.equal(h.sent.length, 0);
+  }
+  h.value = textSnapshot('a subsequent local copy');
+  h.service.pollLocalClipboard();
+  assert.equal(h.sent.length, 1);
+});
+
 for (const newerCopy of [false, true]) for (const history of [false, true]) {
   test(`first read failure protects a later copy: history=${history}, newer=${newerCopy}`, (t) => {
     const h = harness(t); let failRead = true;
