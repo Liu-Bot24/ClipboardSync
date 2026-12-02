@@ -21,9 +21,9 @@ function cacheKeyForEvent(event) {
   ].join('\u001f');
 }
 
-function setBoundedCache(cache, key, value) {
+function setBoundedCache(cache, key, value, maxEntries = MAX_UI_HISTORY_CACHE_ENTRIES) {
   cache.set(key, value);
-  while (cache.size > MAX_UI_HISTORY_CACHE_ENTRIES) {
+  while (cache.size > maxEntries) {
     const oldestKey = cache.keys().next().value;
     cache.delete(oldestKey);
   }
@@ -106,7 +106,10 @@ export function uiHistoryEvent(event, options = {}) {
   };
 
   if (cache && cacheKey) {
-    setBoundedCache(cache, cacheKey, uiEvent);
+    // The cache must hold every visible row; a smaller bound evicts rows that are
+    // still shown and re-decodes their thumbnails on every state broadcast.
+    const maxEntries = Math.max(MAX_UI_HISTORY_CACHE_ENTRIES, Number.isSafeInteger(options.minCacheEntries) ? options.minCacheEntries : 0);
+    setBoundedCache(cache, cacheKey, uiEvent, maxEntries);
   }
   return uiEvent;
 }

@@ -57,6 +57,7 @@ const HISTORY_HEIGHT = isWindows ? 640 : 640;
 // A hidden window keeps a renderer alive (about 45 MB). Reopening soon reuses it;
 // after this idle time it is closed and rebuilt on the next open.
 const HIDDEN_WINDOW_IDLE_MS = 2 * 60_000;
+const MAX_TRAY_HISTORY_ITEMS = 30;
 const MAC_TRAY_ICON_PATH = join(APP_ROOT, 'src/client/tray-icon.png');
 const WINDOWS_TRAY_ICON_PATH = join(APP_ROOT, 'src/client/tray-icon-win.png');
 const QA_FIXTURE_IMAGE =
@@ -138,7 +139,10 @@ function visibleHistoryForUi(settings = configStore.get()) {
 }
 
 function uiHistoryForSettings(settings = configStore.get()) {
-  return visibleHistoryForUi(settings).map((event) => uiHistoryEvent(event, { nativeImage, cache: uiHistoryEventCache }));
+  const visible = visibleHistoryForUi(settings);
+  return visible.map((event) =>
+    uiHistoryEvent(event, { nativeImage, cache: uiHistoryEventCache, minCacheEntries: visible.length })
+  );
 }
 
 function stateForUi() {
@@ -440,7 +444,8 @@ async function runQaDirectPasteSmoke() {
 
 function historyMenuItems() {
   const language = normalizeLanguage(configStore.get().language);
-  const visible = uiHistoryForSettings();
+  // The tray submenu stays short; the history window shows the full display limit.
+  const visible = uiHistoryForSettings().slice(0, MAX_TRAY_HISTORY_ITEMS);
   if (visible.length === 0) {
     return [{ label: t(language, 'history.none'), enabled: false }];
   }

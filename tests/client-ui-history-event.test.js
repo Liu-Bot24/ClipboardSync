@@ -184,3 +184,25 @@ test('uiHistoryEvent falls back to a 图片 placeholder when Electron cannot ren
   assert.equal(event.preview, '图片');
   assert.equal(event.imagePreviewSrc, null);
 });
+
+test('uiHistoryEvent keeps every visible row cached when more than the default number are shown', () => {
+  const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR42mP8z8AARQAFAAHeAitJAAAAAElFTkSuQmCC';
+  let decodes = 0;
+  const nativeImage = {
+    createFromBuffer() {
+      decodes += 1;
+      return { isEmpty: () => false, getSize: () => ({ width: 1, height: 1 }), toPNG: () => Buffer.from(png, 'base64') };
+    }
+  };
+  const events = Array.from({ length: 150 }, (_, index) => ({
+    id: `image-${index}`, sourceDeviceId: 'macbook', contentType: 'image/png', encoding: 'base64', content: png, byteLength: 69
+  }));
+  const cache = new Map();
+  const render = () => events.map((event) => uiHistoryEvent(event, { nativeImage, cache, minCacheEntries: events.length }));
+  render();
+  assert.equal(decodes, 150);
+  render();
+  render();
+  assert.equal(decodes, 150);
+  assert.equal(cache.size, 150);
+});
