@@ -33,15 +33,6 @@ public enum Policy {
         rule(for: device, rules: settings.deviceRules, rulesByIp: settings.deviceRulesByIp)
     }
 
-    static func eventRule(_ settings: ClientSettings, _ event: ClipboardEvent) -> DeviceRule {
-        if let source = event.sourceDeviceId, let rule = settings.deviceRules[source] { return rule }
-        if let ip = event.sourceIp {
-            if let rule = settings.deviceRulesByIp[ip] { return rule }
-            if let rule = settings.deviceRules[ip] { return rule }
-        }
-        return DeviceRule()
-    }
-
     static func isAddressedToThisDevice(_ event: ClipboardEvent, _ settings: ClientSettings) -> Bool {
         guard let targets = event.targetDeviceIds else { return true }
         return event.sourceDeviceId == settings.deviceId || targets.contains(settings.deviceId)
@@ -88,13 +79,19 @@ public enum Policy {
         return targets
     }
 
+    /// Uses the same receiver policy the Hub applies for this device, so partial rules
+    /// (a device rule without a `receive` column) fall back to IP rules exactly as on the Hub.
     public static func isReceiveAllowed(_ event: ClipboardEvent, settings: ClientSettings) -> Bool {
-        isAddressedToThisDevice(event, settings) && eventRule(settings, event).receive != false
+        isAddressedToThisDevice(event, settings) &&
+            ReceiverPolicy(settings: settings).allows(event, receiverDeviceId: settings.deviceId)
     }
 
     /// Hub order is oldest first; the result is newest first, at most `limit` entries.
     public static func filterVisibleHistory(_ events: [ClipboardEvent], settings: ClientSettings, limit: Int) -> [ClipboardEvent] {
-        Array(events.filter { isReceiveAllowed($0, settings: settings) }.suffix(max(0, limit)).reversed())
+        let policy = ReceiverPolicy(settings: settings)
+        return Array(events.filter {
+            isAddressedToThisDevice($0, settings) && policy.allows($0, receiverDeviceId: settings.deviceId)
+        }.suffix(max(0, limit)).reversed())
     }
 
     public static func mergeDeviceRulesByIp(_ existingByIp: DeviceRules, devices: [Device], existingRules: DeviceRules) -> DeviceRules {
@@ -216,6 +213,17 @@ public struct ReceiverPolicy: Equatable, Sendable {
         allowedSourceDeviceIds = Array(allowed.sorted().prefix(Self.maxEntries))
         blockedSourceDeviceIds = Array(blockedIds.sorted().prefix(Self.maxEntries))
         blockedSourceIps = Array(blockedIps.sorted().prefix(Self.maxEntries))
+    }
+
+    /// Port of `createReceiverFilter` in `src/receive-policy.js`: own events, then
+    /// explicitly allowed sources, then blocked IDs and IPs; everything else passes.
+    public func allows(_ event: ClipboardEvent, receiverDeviceId: String) -> Bool {
+        if let source = event.sourceDeviceId {
+            if source == receiverDeviceId || allowedSourceDeviceIds.contains(source) { return true }
+            if blockedSourceDeviceIds.contains(source) { return false }
+        }
+        if let ip = event.sourceIp, blockedSourceIps.contains(ip) { return false }
+        return true
     }
 
     public var jsonObject: [String: Any] {

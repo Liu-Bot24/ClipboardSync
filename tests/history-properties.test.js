@@ -79,3 +79,24 @@ test('complete remote rules agree with the destination and receive truth table',
     }
   }
 });
+
+// A device rule that sets only one column must not hide the IP rule's other column:
+// the Hub and the client have to reach the same receive decision for partial rules too.
+test('partial device rules fall back to IP receive rules exactly as the Hub does', () => {
+  const deviceId = 'receiver';
+  const values = [undefined, true, false];
+  for (const idSend of values) for (const idReceive of values) for (const ipReceive of values) for (const ipKeyReceive of values) {
+    const idRule = {};
+    if (idSend !== undefined) idRule.send = idSend;
+    if (idReceive !== undefined) idRule.receive = idReceive;
+    const deviceRules = { sender: idRule };
+    if (ipKeyReceive !== undefined) deviceRules['127.0.0.2'] = { receive: ipKeyReceive };
+    const settings = { deviceId, deviceRules,
+      deviceRulesByIp: ipReceive === undefined ? {} : { '127.0.0.2': { receive: ipReceive } } };
+    const event = { sourceDeviceId: 'sender', sourceIp: '127.0.0.2' };
+    assert.equal(isReceiveAllowed(event, settings), receiverAllowsEvent(receiverPolicyFromSettings(settings), event, deviceId),
+      JSON.stringify(settings));
+  }
+  const counterexample = { deviceId, deviceRules: { sender: { send: false } }, deviceRulesByIp: { '127.0.0.2': { receive: false } } };
+  assert.equal(isReceiveAllowed({ sourceDeviceId: 'sender', sourceIp: '127.0.0.2' }, counterexample), false);
+});

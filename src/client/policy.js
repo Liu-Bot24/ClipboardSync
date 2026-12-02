@@ -1,16 +1,15 @@
 import { isIP } from 'node:net';
 
+import { createReceiverFilter, receiverPolicyFromSettings } from '../receive-policy.js';
+
 function deviceRule(settings, device) {
   return settings?.deviceRules?.[device.deviceId] ?? settings?.deviceRulesByIp?.[device.ip] ?? settings?.deviceRules?.[device.ip] ?? {};
 }
 
-function eventRule(settings, event) {
-  return (
-    settings?.deviceRules?.[event.sourceDeviceId] ??
-    settings?.deviceRulesByIp?.[event.sourceIp] ??
-    settings?.deviceRules?.[event.sourceIp] ??
-    {}
-  );
+// Receive decisions use the same policy the Hub applies for this device, so the
+// client never shows or writes an event the Hub would have filtered, or the reverse.
+function receiveFilter(settings) {
+  return createReceiverFilter(receiverPolicyFromSettings(settings || {}));
 }
 
 function isAddressedToThisDevice(event, settings) {
@@ -76,11 +75,15 @@ export function buildTargetDeviceIds(devices, settings, selfDeviceId) {
 }
 
 export function isReceiveAllowed(event, settings) {
-  return isAddressedToThisDevice(event, settings) && eventRule(settings, event).receive !== false;
+  return isAddressedToThisDevice(event, settings) && receiveFilter(settings)(event, settings?.deviceId);
 }
 
 export function filterVisibleHistory(events, settings, limit = 15) {
-  return events.filter((event) => isReceiveAllowed(event, settings)).slice(-limit).reverse();
+  const allows = receiveFilter(settings);
+  return events
+    .filter((event) => isAddressedToThisDevice(event, settings) && allows(event, settings?.deviceId))
+    .slice(-limit)
+    .reverse();
 }
 
 export function mergeDeviceRulesByIp(existingRulesByIp = {}, devices = [], existingRules = {}) {

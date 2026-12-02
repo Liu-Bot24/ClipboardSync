@@ -61,6 +61,21 @@ final class PolicyTests: XCTestCase {
         XCTAssertFalse(Policy.isReceiveAllowed(incoming, settings: makeSettings(rules: ["main-pc": rule(true, false)])))
     }
 
+    func testPartialDeviceRuleFallsBackToIpReceiveRuleLikeTheHub() {
+        let incoming = event("1", source: "main-pc", ip: "192.0.2.20")
+        let sendOnly = makeSettings(rules: ["main-pc": rule(false, nil)], byIp: ["192.0.2.20": rule(nil, false)])
+        XCTAssertFalse(Policy.isReceiveAllowed(incoming, settings: sendOnly))
+        let explicitAllow = makeSettings(rules: ["main-pc": rule(false, true)], byIp: ["192.0.2.20": rule(nil, false)])
+        XCTAssertTrue(Policy.isReceiveAllowed(incoming, settings: explicitAllow))
+        let values: [Bool?] = [nil, true, false]
+        for idReceive in values { for ipReceive in values {
+            let settings = makeSettings(rules: ["main-pc": rule(nil, idReceive)], byIp: ["192.0.2.20": rule(nil, ipReceive)])
+            XCTAssertEqual(Policy.isReceiveAllowed(incoming, settings: settings),
+                           ReceiverPolicy(settings: settings).allows(incoming, receiverDeviceId: "macbook"))
+            XCTAssertEqual(Policy.isReceiveAllowed(incoming, settings: settings), idReceive ?? (ipReceive ?? true))
+        } }
+    }
+
     func testReceiveRejectsEventsTargetedElsewhere() {
         let targeted = event("1", source: "main-pc", ip: "192.0.2.20", targets: ["macbook"])
         XCTAssertFalse(Policy.isReceiveAllowed(targeted, settings: makeSettings(deviceId: "mac-mini")))
