@@ -43,6 +43,7 @@ export class EventStore {
     this.maxBrokenBackups = options.maxBrokenBackups ?? 3;
     this.now = options.now ?? (() => new Date());
     this.events = [];
+    this.oldestCreatedAtMs = Infinity;
     this.nextSequenceNumber = 1;
     this.appendQueue = Promise.resolve();
     this.eventBytes = new WeakMap();
@@ -82,11 +83,7 @@ export class EventStore {
         try { event = JSON.parse(line); } catch { corrupt = true; continue; }
         if (!validStoredEvent(event)) { corrupt = true; continue; }
         this.nextSequenceNumber = Math.max(this.nextSequenceNumber, event.sequence + 1);
-        this.events.push(event);
-        const bytes = historyEntryBytes(event);
-        this.eventBytes.set(event, bytes);
-        this.totalBytes += bytes;
-        this.pruneMemory();
+        this.retain(event, historyEntryBytes(event));
       }
     } catch (error) {
       if (error.code !== 'ENOENT') {
@@ -200,11 +197,8 @@ export class EventStore {
       this.receipts.set(identity, { signature: eventSignature(event), at: now.getTime() });
       while (this.receipts.size > 4096) this.receipts.delete(this.receipts.keys().next().value);
     }
-    this.events.push(stored);
-    this.eventBytes.set(stored, bytes);
-    this.totalBytes += bytes;
     this.fileBytes += bytes;
-    this.pruneMemory();
+    this.retain(stored, bytes);
     if (this.dirty && (this.fileBytes > this.maxHistoryBytes || this.totalBytes <= this.fileBytes * 0.75)) {
       await this.tryCompact();
     }
@@ -227,6 +221,7 @@ export class EventStore {
 
   liveEvents() {
     const cutoff = this.now().getTime() - this.maxHistoryAgeMs;
+    if (this.oldestCreatedAtMs >= cutoff) return this.events.slice();
     return this.events.filter((event) => Date.parse(event.createdAt) >= cutoff);
   }
 
@@ -234,19 +229,36 @@ export class EventStore {
     const cleared = this.events.length;
     await this.compact([]);
     this.events = [];
+    this.oldestCreatedAtMs = Infinity;
     this.totalBytes = 0;
     return cleared;
+  }
+
+  retain(event, bytes) {
+    this.events.push(event);
+    this.eventBytes.set(event, bytes);
+    this.totalBytes += bytes;
+    this.oldestCreatedAtMs = Math.min(this.oldestCreatedAtMs, Date.parse(event.createdAt));
+    this.pruneMemory();
   }
 
   pruneMemory() {
     const originalLength = this.events.length;
     const cutoff = this.now().getTime() - this.maxHistoryAgeMs;
 
-    this.events = this.events.filter((event) => {
-      if (Date.parse(event.createdAt) >= cutoff) return true;
-      this.totalBytes -= this.eventBytes.get(event) ?? historyEntryBytes(event);
-      return false;
-    });
+    // Count/byte evictions may leave the bound too low, which only costs one scan.
+    if (this.oldestCreatedAtMs < cutoff) {
+      this.oldestCreatedAtMs = Infinity;
+      this.events = this.events.filter((event) => {
+        const time = Date.parse(event.createdAt);
+        if (time >= cutoff) {
+          this.oldestCreatedAtMs = Math.min(this.oldestCreatedAtMs, time);
+          return true;
+        }
+        this.totalBytes -= this.eventBytes.get(event) ?? historyEntryBytes(event);
+        return false;
+      });
+    }
 
     while (this.events.length && (this.events.length > this.maxHistoryEntries || this.totalBytes > this.maxHistoryBytes)) {
       const event = this.events.shift();

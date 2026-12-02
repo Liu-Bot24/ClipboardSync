@@ -40,6 +40,45 @@ test('EventStore appends events with identity and sequence metadata', async () =
   });
 });
 
+// 2f00320: idle reads must apply TTL even without an append or maintenance.
+test('retention matches an ordered reference model across clock changes and reloads', async () => {
+  await withTempStore(async (historyPath) => {
+    const origin = Date.UTC(2026, 0, 1);
+    let time = origin;
+    const options = { maxHistoryEntries: 7, maxHistoryAgeMs: 5, now: () => new Date(time) };
+    let store = new EventStore(historyPath, options);
+    await store.ready();
+    let model = [];
+    const live = () => model.filter((row) => Date.parse(row.createdAt) >= time - 5);
+    const even = (row) => row.sequence % 2 === 0;
+    const check = () => {
+      for (const limit of [0, 1, 3, 7, 20]) {
+        const tail = (rows) => limit ? rows.slice(-Math.min(limit, 7)) : [];
+        assert.deepEqual(store.recent(limit), tail(live()));
+        assert.deepEqual(store.recentWhere(limit, even), tail(live().filter(even)));
+      }
+    };
+    for (let step = 0; step < 64; step++) {
+      time = origin + (step * 11 % 17);
+      check();
+      model.push(await store.append({ ...baseEvent, content: String(step) }));
+      model = live().slice(-7);
+      check();
+      if (step % 9 === 8) {
+        await store.maintain();
+        store = new EventStore(historyPath, options);
+        await store.ready();
+        check();
+      }
+      if (step % 23 === 22) {
+        await store.clear();
+        model = [];
+        check();
+      }
+    }
+  });
+});
+
 test('EventStore deduplicates the same operation ID from the same source and targets', async () => {
   await withTempStore(async (historyPath) => {
     const store = new EventStore(historyPath, { maxHistoryEntries: 10 });
