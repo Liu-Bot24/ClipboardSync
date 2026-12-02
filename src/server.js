@@ -4,7 +4,7 @@ import { WebSocketServer } from 'ws';
 
 import { EventStore } from './event-store.js';
 import { normalizeClipboardEvent, ValidationError } from './event-validation.js';
-import { normalizeReceiverPolicy, receiverAllowsEvent } from './receive-policy.js';
+import { createReceiverFilter } from './receive-policy.js';
 
 const DEVICE_ID_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 const DEVICE_NAME_PATTERN = /^[^\n\r\t]{1,80}$/;
@@ -68,24 +68,26 @@ function hubConfigPayload(config) {
   };
 }
 
-function shouldReceiveLiveEvent(peerDeviceId, event, isSender, receiverPolicy) {
+const defaultReceiverFilter = createReceiverFilter({});
+
+function shouldReceiveLiveEvent(peerDeviceId, event, isSender, allows) {
   if (isSender) {
     return true;
   }
   if (!Array.isArray(event.targetDeviceIds)) {
-    return receiverAllowsEvent(receiverPolicy, event, peerDeviceId);
+    return allows(event, peerDeviceId);
   }
-  return event.targetDeviceIds.includes(peerDeviceId) && receiverAllowsEvent(receiverPolicy, event, peerDeviceId);
+  return event.targetDeviceIds.includes(peerDeviceId) && allows(event, peerDeviceId);
 }
 
-function shouldSeeHistoryEvent(deviceId, event, receiverPolicy) {
+function shouldSeeHistoryEvent(deviceId, event, allows) {
   if (event.sourceDeviceId === deviceId) {
     return true;
   }
   if (Array.isArray(event.targetDeviceIds) && !event.targetDeviceIds.includes(deviceId)) {
     return false;
   }
-  return receiverAllowsEvent(receiverPolicy, event, deviceId);
+  return allows(event, deviceId);
 }
 
 export function maxWebSocketMessageBytes(maxPayloadBytes) {
@@ -134,7 +136,7 @@ export async function createClipboardHubServer(config) {
   const clients = new Map();
   const clientsByDeviceId = new Map();
   const pendingClients = new Set();
-  const receiverPoliciesByDeviceId = new Map();
+  const receiverFiltersByDeviceId = new Map();
   const wss = new WebSocketServer({ noServer: true, maxPayload: maxWebSocketMessageBytes(config.maxPayloadBytes) });
   let heartbeat = null;
   let maintenance = null;
@@ -163,9 +165,9 @@ export async function createClipboardHubServer(config) {
     }
   }
 
-  function receiverPolicyForDevice(deviceId) {
+  function receiverFilterForDevice(deviceId) {
     const client = clients.get(clientsByDeviceId.get(deviceId));
-    return client?.receiverPolicy || receiverPoliciesByDeviceId.get(deviceId) || {};
+    return client?.receiverFilter || receiverFiltersByDeviceId.get(deviceId) || defaultReceiverFilter;
   }
 
   const server = http.createServer((request, response) => {
@@ -196,8 +198,8 @@ export async function createClipboardHubServer(config) {
         return;
       }
       const limit = url.searchParams.get('limit') || config.historyDisplayLimit;
-      const receiverPolicy = receiverPolicyForDevice(deviceId);
-      const events = store.recentWhere(limit, (event) => shouldSeeHistoryEvent(deviceId, event, receiverPolicy));
+      const allows = receiverFilterForDevice(deviceId);
+      const events = store.recentWhere(limit, (event) => shouldSeeHistoryEvent(deviceId, event, allows));
       sendJson(response, 200, { events });
       return;
     }
@@ -288,7 +290,7 @@ export async function createClipboardHubServer(config) {
         clients.delete(existing);
         existing.close(4000, 'device replaced');
       }
-      clients.set(ws, { ...clientInfo, receiverPolicy: {}, connectedAt: new Date().toISOString() });
+      clients.set(ws, { ...clientInfo, receiverFilter: defaultReceiverFilter, connectedAt: new Date().toISOString() });
       clientsByDeviceId.set(clientInfo.deviceId, ws);
       broadcastDevices();
     }
@@ -325,9 +327,9 @@ export async function createClipboardHubServer(config) {
         sendSocketJson(ws, { type: 'error', code: 'control-rate-limited', message: 'receiver policy rate limit; retry later' });
         return;
       }
-      const receiverPolicy = normalizeReceiverPolicy(input.policy);
-      clients.set(ws, { ...senderInfo, receiverPolicy });
-      receiverPoliciesByDeviceId.set(senderInfo.deviceId, receiverPolicy);
+      const receiverFilter = createReceiverFilter(input.policy);
+      clients.set(ws, { ...senderInfo, receiverFilter });
+      receiverFiltersByDeviceId.set(senderInfo.deviceId, receiverFilter);
       sendSocketJson(ws, { type: 'hub.receiver-policy-updated', policyRevision: input.policyRevision });
     }
 
@@ -376,7 +378,7 @@ export async function createClipboardHubServer(config) {
         for (const [peer, peerInfo] of clients.entries()) {
           if (
             peer.readyState !== peer.OPEN ||
-            !shouldReceiveLiveEvent(peerInfo.deviceId, stored, peer === ws, peerInfo.receiverPolicy)
+            !shouldReceiveLiveEvent(peerInfo.deviceId, stored, peer === ws, peerInfo.receiverFilter)
           ) {
             continue;
           }

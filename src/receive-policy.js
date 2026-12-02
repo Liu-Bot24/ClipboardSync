@@ -78,19 +78,16 @@ export function normalizeReceiverPolicy(policy = {}) {
   };
 }
 
-export function receiverAllowsEvent(policy, event, receiverDeviceId) {
-  if (event.sourceDeviceId === receiverDeviceId) {
-    return true;
-  }
+export function createReceiverFilter(policy) {
   const normalized = normalizeReceiverPolicy(policy);
-  if (event.sourceDeviceId && normalized.allowedSourceDeviceIds.includes(event.sourceDeviceId)) {
-    return true;
-  }
-  if (event.sourceDeviceId && normalized.blockedSourceDeviceIds.includes(event.sourceDeviceId)) {
-    return false;
-  }
-  if (event.sourceIp && normalized.blockedSourceIps.includes(event.sourceIp)) {
-    return false;
-  }
-  return true;
+  const allowedIds = new Set(normalized.allowedSourceDeviceIds);
+  const blockedIds = new Set(normalized.blockedSourceDeviceIds);
+  const blockedIps = new Set(normalized.blockedSourceIps);
+  return (event, receiverDeviceId) =>
+    event.sourceDeviceId === receiverDeviceId || allowedIds.has(event.sourceDeviceId) ||
+    (!blockedIds.has(event.sourceDeviceId) && !blockedIps.has(event.sourceIp));
+}
+
+export function receiverAllowsEvent(policy, event, receiverDeviceId) {
+  return event.sourceDeviceId === receiverDeviceId || createReceiverFilter(policy)(event, receiverDeviceId);
 }
