@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { extractFile } from '@electron/asar';
+import { extractFile, listPackage, uncache } from '@electron/asar';
 
 import { macDmgPath } from './mac-target.mjs';
 
@@ -41,7 +41,7 @@ const requiredAsarEntries = [
   '/src/client/single-instance.js'
 ];
 
-const packageTargets = [
+export const packageTargets = [
   {
     name: 'mac',
     packageType: 'dmg',
@@ -173,15 +173,6 @@ function findAbsoluteSymlinks(root, prefix = '') {
     }
     return [];
   });
-}
-
-function asarEntries(path) {
-  if (!existsSync(path)) {
-    fail(`Missing app.asar: ${path}`);
-  }
-  return execFileSync(join(projectRoot, 'node_modules/.bin/asar'), ['list', path], { encoding: 'utf8' })
-    .split('\n')
-    .filter(Boolean);
 }
 
 function zipEntryBuffer(path, entry) {
@@ -375,6 +366,20 @@ export function validateMacSafeStorageSwitches(label, asarPath, readAsarFile = e
   }
 }
 
+export function validatePackagedAsar(target, { label, readEntry }) {
+  const directory = mkdtempSync(join(tmpdir(), `clipboard-${target.name}-asar-`));
+  const path = join(directory, 'app.asar');
+  const description = `${target.name} ${label}:${target.asarEntry}`;
+  try {
+    writeFileSync(path, readEntry(target.path, target.asarEntry));
+    validateAsarEntries(description, listPackage(path).map((entry) => entry.split(sep).join('/')));
+    if (target.name === 'mac') validateMacSafeStorageSwitches(description, path);
+  } finally {
+    uncache(path);
+    rmSync(directory, { force: true, recursive: true });
+  }
+}
+
 export function verifyPackageArtifacts({ targets = packageTargets } = {}) {
   validatePackageTargetNames(targets);
   for (const target of targets) {
@@ -392,17 +397,7 @@ export function verifyPackageArtifacts({ targets = packageTargets } = {}) {
         validateWindowsDirectHubPackage(packagedConfig);
       }
 
-      const tempDir = mkdtempSync(join(tmpdir(), `clipboard-${target.name}-asar-`));
-      try {
-        const asarPath = join(tempDir, 'app.asar');
-        writeFileSync(asarPath, readEntry(target.path, target.asarEntry));
-        validateAsarEntries(`${target.name} ${label}:${target.asarEntry}`, asarEntries(asarPath));
-        if (target.name === 'mac') {
-          validateMacSafeStorageSwitches(`${target.name} ${label}:${target.asarEntry}`, asarPath);
-        }
-      } finally {
-        rmSync(tempDir, { force: true, recursive: true });
-      }
+      validatePackagedAsar(target, { label, readEntry });
     });
   }
 }
