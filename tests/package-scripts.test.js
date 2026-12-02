@@ -11,7 +11,7 @@ test('package:configured creates a Mac DMG and a portable Windows zip', async ()
   const macProxyIndex = command.indexOf('node scripts/write-mac-local-proxy.mjs');
   const macPasteIndex = command.indexOf('node scripts/write-mac-paste-helper.mjs');
   const macDmgIndex = command.indexOf('node scripts/create-mac-dmg.mjs');
-  const zipIndex = command.indexOf('zip -qr -X ClipboardSync-windows-x64.zip');
+  const zipIndex = command.indexOf('zip -9qr -X ClipboardSync-windows-x64.zip');
   const cleanupIndex = command.indexOf('node ../scripts/clean-package-build-dirs.mjs');
 
   assert.notEqual(iconsIndex, -1);
@@ -52,7 +52,7 @@ test('release packaging strips unused Chromium locales before signing and archiv
     const strip = command.indexOf('strip-electron-locales.mjs darwin');
     assert.ok(strip > command.indexOf('npm run package:win'), key);
     assert.ok(strip < command.indexOf('sign-mac-app.mjs'), key);
-    assert.ok(command.indexOf('strip-electron-locales.mjs win32') < command.indexOf('zip -qr'), key);
+    assert.ok(command.indexOf('strip-electron-locales.mjs win32') < command.indexOf('zip -9qr'), key);
   }
 });
 
