@@ -145,3 +145,82 @@ test('WindowsForegroundWatcher stop prevents restart after exit', () => {
   assert.equal(child.exitCode, 1);
   assert.equal(h.timers.size, 0);
 });
+
+test('WindowsForegroundWatcher runs a resolved native helper with the sampling interval', async () => {
+  const h = harness({ resolveNativeCommand: async () => 'C:\\cache\\foreground-watcher.exe', intervalMs: 750 });
+  h.watcher.start();
+  assert.equal(h.children.length, 0);
+  await tick();
+  await tick();
+  assert.equal(h.children.length, 1);
+  assert.equal(h.children[0].file, 'C:\\cache\\foreground-watcher.exe');
+  assert.deepEqual(h.children[0].args, ['750']);
+  assert.equal(h.children[0].options.windowsHide, true);
+  const request = h.watcher.request();
+  h.children[0].stdout.write(sampleLine(1));
+  assert.equal((await request).target.title, 'Notepad');
+  h.watcher.stop();
+});
+
+test('WindowsForegroundWatcher uses PowerShell when no native helper is available', async () => {
+  for (const resolveNativeCommand of [async () => null, async () => { throw new Error('no compiler'); }]) {
+    const h = harness({ resolveNativeCommand });
+    h.watcher.start();
+    await tick();
+    await tick();
+    assert.equal(h.children.length, 1);
+    assert.equal(h.children[0].file, 'powershell.exe');
+    h.watcher.stop();
+  }
+});
+
+test('WindowsForegroundWatcher falls back to PowerShell after the native helper repeatedly dies silently', async () => {
+  const errors = [];
+  const h = harness({ resolveNativeCommand: async () => 'C:\\cache\\w.exe' });
+  h.watcher.on('error', (error) => errors.push(error.message));
+  h.watcher.start();
+  await tick();
+  await tick();
+  h.children[0].kill();
+  assert.equal(h.children.length, 1);
+  h.timer(1_000).callback();
+  assert.equal(h.children[1].file, 'C:\\cache\\w.exe');
+  h.children[1].kill();
+  assert.equal(h.children.length, 3);
+  assert.equal(h.children[2].file, 'powershell.exe');
+  assert.match(errors.at(-1), /using PowerShell/);
+  h.watcher.stop();
+});
+
+test('WindowsForegroundWatcher keeps a native helper that had produced samples before exiting', async () => {
+  const h = harness({ resolveNativeCommand: async () => 'C:\\cache\\w.exe' });
+  h.watcher.start();
+  await tick();
+  await tick();
+  for (let round = 0; round < 3; round += 1) {
+    const child = h.children.at(-1);
+    child.stdout.write(sampleLine(0));
+    await tick();
+    child.kill();
+    [...h.timers].find((timer) => timer.delay >= 1_000)?.callback();
+    assert.equal(h.children.at(-1).file, 'C:\\cache\\w.exe');
+  }
+  h.watcher.stop();
+});
+
+test('WindowsForegroundWatcher does not spawn after stop while the native helper is still resolving', async () => {
+  let resolve;
+  const h = harness({ resolveNativeCommand: () => new Promise((done) => { resolve = done; }) });
+  h.watcher.start();
+  h.watcher.stop();
+  await tick();
+  resolve('C:\\cache\\w.exe');
+  await tick();
+  await tick();
+  assert.equal(h.children.length, 0);
+  h.watcher.start();
+  await tick();
+  assert.equal(h.children.length, 1);
+  assert.equal(h.children[0].file, 'C:\\cache\\w.exe');
+  h.watcher.stop();
+});

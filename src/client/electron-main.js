@@ -43,6 +43,7 @@ import {
 } from './tray-menu-template.js';
 import { trayIconForPlatform } from './tray-icon.js';
 import { WindowsForegroundWatcher } from './windows-foreground-watcher.js';
+import { ensureNativeWatcher } from './windows-native-watcher.js';
 import { uiHistoryEvent } from './ui-history-event.js';
 import { createUiLifecycle } from './ui-lifecycle.js';
 import { popupPosition } from './window-position.js';
@@ -370,7 +371,12 @@ function startPasteTargetSampler() {
     return;
   }
   if (isWindows) {
-    windowsWatcher = new WindowsForegroundWatcher();
+    windowsWatcher = new WindowsForegroundWatcher({
+      resolveNativeCommand: () => ensureNativeWatcher({
+        cacheDir: join(app.getPath('userData'), 'helpers'),
+        onError: (error) => smokeTrace({ stage: 'windows-native-watcher-build-error', message: error.message })
+      })
+    });
     windowsWatcher.on('sample', (sample) => rememberPasteTarget(sample.target));
     windowsWatcher.on('error', (error) => smokeTrace({ stage: 'windows-watcher-error', message: error.message }));
     windowsWatcher.start();

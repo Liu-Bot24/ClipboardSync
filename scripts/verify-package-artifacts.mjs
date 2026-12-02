@@ -38,7 +38,10 @@ const requiredAsarEntries = [
   '/src/client/ui-history-event.js',
   '/src/client/startup-window-policy.js',
   '/src/client/login-item-settings.js',
-  '/src/client/single-instance.js'
+  '/src/client/single-instance.js',
+  '/src/client/windows-foreground-watcher.js',
+  '/src/client/windows-foreground-watcher.cs',
+  '/src/client/windows-native-watcher.js'
 ];
 
 export const packageTargets = [

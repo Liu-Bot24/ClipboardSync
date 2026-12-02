@@ -157,9 +157,17 @@ export class WindowsForegroundWatcher extends EventEmitter {
     setTimeoutImpl = setTimeout,
     clearTimeoutImpl = clearTimeout,
     setIntervalImpl = setInterval,
-    clearIntervalImpl = clearInterval
+    clearIntervalImpl = clearInterval,
+    resolveNativeCommand = null,
+    maxNativeFailures = 2
   } = {}) {
     super();
+    // Optional async () => path of a native sampler speaking the same line protocol.
+    this.resolveNativeCommand = resolveNativeCommand;
+    this.nativePath = resolveNativeCommand ? undefined : null;
+    this.nativeResolution = null;
+    this.nativeFailures = 0;
+    this.maxNativeFailures = maxNativeFailures;
     this.spawnImpl = spawnImpl;
     this.intervalMs = intervalMs;
     this.requestTimeoutMs = requestTimeoutMs;
@@ -189,7 +197,20 @@ export class WindowsForegroundWatcher extends EventEmitter {
   start() {
     if (!this.stopped) return;
     this.stopped = false;
-    this.spawnChild();
+    if (this.nativePath === undefined) {
+      // Resolve once; sampling starts when the helper is ready or known unavailable.
+      this.nativePath = null;
+      this.nativeResolution = Promise.resolve()
+        .then(() => this.resolveNativeCommand())
+        .catch(() => null)
+        .then((path) => {
+          this.nativePath = typeof path === 'string' && path ? path : null;
+          this.nativeResolution = null;
+          if (!this.stopped && !this.child && !this.restartTimer) this.spawnChild();
+        });
+    } else if (!this.nativeResolution) {
+      this.spawnChild();
+    }
     this.stallTimer = this.setIntervalImpl(() => this.checkStall(), Math.max(1_000, Math.floor(this.stallMs / 3)));
     this.stallTimer?.unref?.();
   }
@@ -209,18 +230,40 @@ export class WindowsForegroundWatcher extends EventEmitter {
     }
   }
 
+  usesNative() {
+    return typeof this.nativePath === 'string' && this.nativeFailures < this.maxNativeFailures;
+  }
+
+  recordNativeFailure(error) {
+    this.nativeFailures += 1;
+    if (this.nativeFailures >= this.maxNativeFailures) {
+      this.emit('error', new Error(`native foreground watcher unavailable, using PowerShell: ${error?.message || 'no output'}`));
+    }
+  }
+
   spawnChild() {
+    const native = this.usesNative();
     let child;
     try {
-      child = this.spawnImpl('powershell.exe', [
-        '-STA', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
-        '-EncodedCommand', encodedCommand(windowsWatcherScript(this.intervalMs))
-      ], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      child = native
+        ? this.spawnImpl(this.nativePath, [String(Math.trunc(this.intervalMs))], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] })
+        : this.spawnImpl('powershell.exe', [
+          '-STA', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
+          '-EncodedCommand', encodedCommand(windowsWatcherScript(this.intervalMs))
+        ], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
     } catch (error) {
+      if (native) {
+        this.recordNativeFailure(error);
+        if (!this.usesNative()) {
+          this.spawnChild();
+          return;
+        }
+      }
       this.emit('error', error);
       this.scheduleRestart();
       return;
     }
+    let producedOutput = false;
     this.child = child;
     this.startedAt = this.now();
     this.lastLineAt = this.startedAt;
@@ -230,22 +273,33 @@ export class WindowsForegroundWatcher extends EventEmitter {
       if (this.child !== child) return;
       const sample = parseWatcherLine(line);
       if (!sample) return;
+      producedOutput = true;
+      if (native) this.nativeFailures = 0;
       this.lastLineAt = this.now();
       if (this.now() - this.startedAt >= 60_000) this.restartAttempt = 0;
       this.emit('sample', sample);
       this.resolvePending((request) => request.id <= sample.requestId, sample);
     });
-    const onGone = () => {
+    const onGone = (error) => {
       if (this.child !== child) return;
       this.child = null;
       lines.close();
       this.resolvePending(() => true, null);
+      // A helper that dies before its first sample (blocked by policy, missing
+      // runtime, crash) counts against it; after repeated failures PowerShell takes over.
+      if (native && !producedOutput && !this.stopped) {
+        this.recordNativeFailure(error);
+        if (!this.usesNative()) {
+          this.spawnChild();
+          return;
+        }
+      }
       this.scheduleRestart();
     };
-    child.once('exit', onGone);
+    child.once('exit', () => onGone());
     child.once('error', (error) => {
       this.emit('error', error);
-      onGone();
+      onGone(error);
     });
   }
 
