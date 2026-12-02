@@ -73,7 +73,10 @@ export class ClipboardSnapshotReader {
 
   readText(clipboard) {
     const text = clipboard.readText();
-    if (text.length === 0) return null;
+    if (text.length === 0) {
+      this.lastText = null;
+      return null;
+    }
     if (this.lastText?.content !== text) this.lastText = textSnapshot(text);
     return this.lastText;
   }
@@ -102,6 +105,7 @@ export class ClipboardSnapshotReader {
 
     const snapshot = readImageSnapshot(clipboard, this.lastImage?.snapshot) || this.readText(clipboard);
     if (snapshot?.contentType === 'image/png') {
+      this.lastText = null;
       this.lastImage = { key, changeToken, readAt: now, snapshot };
     } else {
       this.lastImage = null;

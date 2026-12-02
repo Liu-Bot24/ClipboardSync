@@ -3,6 +3,26 @@ import { test } from 'node:test';
 
 import { ClipboardSnapshotReader, readClipboardSnapshot } from '../src/client/clipboard-reader.js';
 
+// 2f00320 fixed stale snapshots after format changes; exercise every 3-step transition.
+test('the reader returns the current format and retains only the current text', () => {
+  const values = ['one', '二', '', null];
+  for (const first of values) for (const second of values) for (const third of values) {
+    const reader = new ClipboardSnapshotReader();
+    for (const value of [first, second, third]) {
+      const clipboard = {
+        availableFormats: () => [value === null ? 'image/png' : 'text/plain'],
+        readText: () => value || '',
+        readImage: () => ({ isEmpty: () => false, toPNG: () => Buffer.from('image') })
+      };
+      const snapshot = reader.read(clipboard);
+      if (value === null) assert.equal(snapshot.contentType, 'image/png');
+      else if (value === '') assert.equal(snapshot, null);
+      else assert.equal(snapshot.content, value);
+      assert.equal(reader.lastText?.content ?? null, value || null);
+    }
+  }
+});
+
 test('readClipboardSnapshot reads image data even when platform formats are not image MIME strings', () => {
   const snapshot = readClipboardSnapshot({
     readImage: () => ({
