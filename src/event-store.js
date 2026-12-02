@@ -173,6 +173,9 @@ export class EventStore {
       if (this.maintenanceError) throw new ValidationError('history maintenance failed; retry after storage recovers');
     }
 
+    if (!Number.isSafeInteger(this.nextSequenceNumber)) {
+      throw new ValidationError('history sequence number exhausted');
+    }
     const stored = {
       ...event,
       id: randomUUID(),

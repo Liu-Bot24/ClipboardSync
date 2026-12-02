@@ -47,6 +47,28 @@ test('receipt identity survives target permutations and restart while independen
   });
 });
 
+// 2f00320: records acknowledged as committed must survive a restart, including the last safe sequence.
+test('safe sequence exhaustion preserves every accepted append and permits a final duplicate', async () => {
+  for (let remaining = 0; remaining < 5; remaining++) {
+    await withTempStore(async (path) => {
+      const seed = { ...baseEvent, id: 'seed', clientEventId: 'seed', sequence: Number.MAX_SAFE_INTEGER - remaining,
+        createdAt: '2026-01-01T00:00:00.000Z' };
+      await writeFile(path, JSON.stringify(seed) + '\n');
+      const store = new EventStore(path);
+      await store.ready();
+      let last = seed;
+      for (let i = 0; i < remaining; i++) last = await store.append({ ...baseEvent, clientEventId: 'id-' + i });
+      const committed = await readFile(path);
+      await assert.rejects(store.append({ ...baseEvent, clientEventId: 'extra' }), /sequence number exhausted/);
+      assert.equal(await store.append(last), null);
+      assert.deepEqual(await readFile(path), committed);
+      const reloaded = new EventStore(path);
+      await reloaded.ready();
+      assert.deepEqual(reloaded.recent(), store.recent());
+    });
+  }
+});
+
 test('EventStore appends events with identity and sequence metadata', async () => {
   await withTempStore(async (historyPath) => {
     const store = new EventStore(historyPath, { maxHistoryEntries: 10 });
