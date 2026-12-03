@@ -134,11 +134,20 @@ If you use a NAS container UI, create the container with the same settings:
 Download clients from GitHub Releases:
 
 - macOS: [ClipboardSync-mac-arm64.dmg](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-mac-arm64.dmg)
-- Windows: [ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
+- Windows installer: [ClipboardSync-windows-x64-setup.exe](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64-setup.exe)
+- Windows portable: [ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
+
+Both clients are native apps, written in Swift on macOS and C# on Windows. They use far less memory and disk space than the Electron clients of 0.2.0 and earlier.
+
+### Upgrading from 0.2.0 or Earlier
+
+On first launch, the new client imports the old client's Hub address, token, device name, language, pause state and send/receive rules. It uses a new device ID; rules that other devices set by IP address apply to it automatically.
+
+Before upgrading, choose `Quit` from the old client's tray or menu bar menu so the two clients never run at the same time. On Windows, the new client replaces the old client's startup entry. On macOS, remove the old client in `System Settings` › `General` › `Login Items`. Once the new client works, you can delete the old one.
 
 ### macOS
 
-The macOS package supports Apple Silicon (M-series) Macs only, which makes it about half the size of a Universal build that also contains the Intel version. To build for an Intel Mac, run `CLIPBOARD_SYNC_MAC_ARCH=x64 npm run package:release` on a Mac.
+Requires macOS 13 or later. The package supports Apple Silicon (M-series) Macs only; to run on an Intel Mac, build from source as described in [mac-native/README.md](mac-native/README.md).
 
 1. Open `ClipboardSync-mac-arm64.dmg`.
 2. Drag `ClipboardSync.app` to `Applications`.
@@ -158,11 +167,24 @@ After this one-time approval, ClipboardSync can be opened normally.
 
 After dragging the app into `Applications`, use `/Applications/ClipboardSync.app` in Finder as the source of truth. Launchpad or the Apps view may refresh later; if it is not visible there yet, open it directly from Finder.
 
+The first time it connects to a LAN Hub, macOS asks for Local Network access; choose Allow. Pasting automatically after you click a history item needs the `Accessibility` permission; without it, clicking a history item only writes the clipboard.
+
 ### Windows
 
+Requires 64-bit Windows 10 (version 1903 or later) or Windows 11.
+
+Installer:
+
+1. Download `ClipboardSync-windows-x64-setup.exe`.
+2. Run it and follow the prompts. It does not need administrator rights; afterwards, open ClipboardSync from the Start menu.
+
+Portable:
+
 1. Download `ClipboardSync-windows-x64.zip`.
-2. Unzip it.
+2. Unzip it into a folder you will keep. Launch at startup registers this location, so do not move it afterwards.
 3. Double-click `ClipboardSync.exe`.
+
+The packages are not code-signed, so Windows SmartScreen may say it protected your PC. After confirming the source is trusted, choose `More info` › `Run anyway`.
 
 ## Connect the Clients
 

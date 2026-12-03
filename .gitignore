@@ -15,3 +15,8 @@ clipboard-sync.config.json
 .client-bootstrap.json
 assets/ClipboardSync.iconset/
 tmp/
+windows-native/DESIGN.md
+windows-native/release/
+windows-native/out/
+windows-native/obj/
+windows-native/tests/bin/

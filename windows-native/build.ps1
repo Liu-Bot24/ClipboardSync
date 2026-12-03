@@ -10,9 +10,16 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
-$csc = 'C:\Program Files\Microsoft Visual Studio\2022\Community\MSBuild\Current\Bin\Roslyn\csc.exe'
-if (-not (Test-Path -LiteralPath $csc)) {
-    throw "Roslyn compiler not found at: $csc"
+# Roslyn ships with any Visual Studio 2022 edition or the Build Tools; vswhere finds the installed one.
+$csc = $env:CLIPBOARD_SYNC_CSC
+if (-not $csc) {
+    $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+    if (Test-Path -LiteralPath $vswhere) {
+        $csc = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\Roslyn\csc.exe' | Select-Object -First 1
+    }
+}
+if (-not $csc -or -not (Test-Path -LiteralPath $csc)) {
+    throw 'Roslyn compiler (csc.exe) not found. Install Visual Studio 2022 or its Build Tools, or set CLIPBOARD_SYNC_CSC.'
 }
 
 $fwDir = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'

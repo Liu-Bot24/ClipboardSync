@@ -134,11 +134,20 @@ docker run -d \
 从 GitHub Release 下载客户端：
 
 - macOS：[ClipboardSync-mac-arm64.dmg](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-mac-arm64.dmg)
-- Windows：[ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
+- Windows 安装版：[ClipboardSync-windows-x64-setup.exe](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64-setup.exe)
+- Windows 绿色版：[ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
+
+两个平台的客户端都是原生应用：macOS 版用 Swift 编写，Windows 版用 C# 编写，占用的内存和磁盘都比 0.2.0 及更早的 Electron 版少得多。
+
+### 从 0.2.0 或更早版本升级
+
+新客户端第一次启动时会自动导入旧版的 Hub 地址、令牌、设备名、语言、暂停状态和收发规则。新客户端使用新的设备 ID；其他设备上按 IP 设置的收发规则会自动对它生效。
+
+升级前请先在旧版托盘或菜单栏里选择 `退出`，不要让新旧两个客户端同时运行。Windows 新版启动时会替换旧版的开机启动项；macOS 请在 `系统设置` › `通用` › `登录项` 里移除旧版。确认新版正常后，可以删除旧版。
 
 ### macOS
 
-macOS 安装包只支持 Apple Silicon（M 系列芯片），体积约为同时包含 Intel 版本的 Universal 包的一半。Intel Mac 可以从源码构建：在 Mac 上执行 `CLIPBOARD_SYNC_MAC_ARCH=x64 npm run package:release`。
+需要 macOS 13 或更高版本。安装包只支持 Apple Silicon（M 系列芯片）；Intel Mac 可以从源码构建，见 [mac-native/README.md](mac-native/README.md)。
 
 1. 打开 `ClipboardSync-mac-arm64.dmg`。
 2. 将 `ClipboardSync.app` 拖到 `Applications`。
@@ -158,11 +167,24 @@ macOS 安装包只支持 Apple Silicon（M 系列芯片），体积约为同时�
 
 拖入 `Applications` 后，安装是否成功以 `/Applications/ClipboardSync.app` 是否存在、能否从 Finder 打开为准。启动台或新版 macOS 的 Apps 视图可能不会立即刷新；如果暂时看不到，可以先直接从 Finder 的 `Applications` 目录打开。
 
+第一次连接局域网 Hub 时，macOS 会询问是否允许访问本地网络，请选择允许。点击历史后自动粘贴需要 `辅助功能` 权限；没有这项权限时，点击历史只写入剪贴板。
+
 ### Windows
 
+需要 64 位 Windows 10（1903 或更高版本）或 Windows 11。
+
+安装版：
+
+1. 下载 `ClipboardSync-windows-x64-setup.exe`。
+2. 双击运行，按提示完成安装。安装不需要管理员权限，完成后可以从开始菜单打开 ClipboardSync。
+
+绿色版：
+
 1. 下载 `ClipboardSync-windows-x64.zip`。
-2. 解压 ZIP。
+2. 解压到一个固定的文件夹。开机启动会登记这个位置，之后不要再移动它。
 3. 双击 `ClipboardSync.exe`。
+
+安装包没有代码签名，Windows SmartScreen 可能会提示“已保护你的电脑”。确认来源可信后，选择 `更多信息` › `仍要运行`。
 
 ## 连接客户端
 
