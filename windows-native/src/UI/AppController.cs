@@ -163,6 +163,26 @@ internal sealed class AppController : ApplicationContext
         return result;
     }
 
+    internal DeviceBinding Candidate(string path) => DeviceBinding.FromFile(path, _config.Get(), true);
+
+    internal async Task JoinAsync(DeviceBinding pair)
+    {
+        var pending = DeviceBinding.ProfilePath + ".new";
+        pair.Save(pending);
+        if (System.IO.File.Exists(DeviceBinding.ProfilePath))
+            System.IO.File.Replace(pending, DeviceBinding.ProfilePath, null);
+        else System.IO.File.Move(pending, DeviceBinding.ProfilePath);
+        _hub.Stop();
+        _sync.Stop();
+        try
+        {
+            await _config.UpdateAsync(new SettingsPatch { HubUrl = pair.Origin, Token = "" });
+            DeviceBinding.Activate(pair);
+            ResetConnectionState();
+        }
+        finally { if (!_closing) StartSync(); }
+    }
+
     public Task<SettingsUpdateResult> UpdateRuleAsync(string key, RuleColumn column, bool enabled) =>
         _settings.UpdateRuleAsync(key, column, enabled);
 

@@ -245,6 +245,11 @@ public struct DeviceGroup: Identifiable, Equatable, Sendable {
 
     public var id: String { key }
 
+    public var mobileLabel: String? {
+        guard ip == nil, key.hasPrefix("mobile-"), key.count == 43 else { return nil }
+        return "Mobile · " + key.dropFirst(7).prefix(4)
+    }
+
     public static func peerGroups(devices: [Device], selfDeviceId: String) -> [DeviceGroup] {
         var groups: [DeviceGroup] = []
         for device in devices where device.deviceId != selfDeviceId {

@@ -4,6 +4,13 @@ import AppKit
 enum ClipboardSyncMain {
     @MainActor
     static func main() {
+        if let mode = CommandLine.arguments.dropFirst().first, ["--pair-export","--pair-check","--pair-probe"].contains(mode) {
+            Task {
+                do { try await DesktopPair.command(CommandLine.arguments); exit(0) }
+                catch { print("Pairing check failed:", (error as NSError).domain, (error as NSError).code); exit(1) }
+            }
+            dispatchMain()
+        }
         let app = NSApplication.shared
         let delegate = AppDelegate()
         app.delegate = delegate

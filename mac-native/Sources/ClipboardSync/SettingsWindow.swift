@@ -53,7 +53,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 struct SettingsView: View {
     @ObservedObject var model: AppModel
     @State private var hubUrl = ""
-    @State private var tokenInput = ""
+    @State private var pairing = false
     @State private var connectionMessage: String?
     @State private var connectionFailed = false
 
@@ -104,12 +104,7 @@ struct SettingsView: View {
                         Text(t("connection.server"))
                         TextField("http://192.168.1.10:8787", text: $hubUrl)
                             .textFieldStyle(.roundedBorder)
-                            .onSubmit { save() }
-                    }
-                    GridRow {
-                        Text(t("connection.token"))
-                        SecureField(model.hasToken ? t("connection.tokenConfigured") : t("connection.tokenEmpty"), text: $tokenInput)
-                            .textFieldStyle(.roundedBorder)
+                            .disabled(model.pair != nil)
                             .onSubmit { save() }
                     }
                 }
@@ -120,11 +115,11 @@ struct SettingsView: View {
                             .foregroundColor(connectionFailed ? .red : .secondary)
                     }
                     Spacer()
-                    if model.hasToken {
-                        Button(t("action.removeToken")) { model.removeToken() }
-                    }
-                    Button(t("action.save")) { save() }
-                        .keyboardShortcut(.defaultAction)
+                    Button(model.settings.language == "en" ? "Pair devices" : "配对设备") { pairing = true }
+                        .sheet(isPresented: $pairing, onDismiss: { hubUrl = model.settings.hubUrl }) {
+                            PairingView(model: model)
+                        }
+                    if model.pair == nil { Button(t("action.save")) { save() } }
                 }
             }
             .padding(.top, 4)
@@ -148,7 +143,7 @@ struct SettingsView: View {
                     ForEach(groups) { group in
                         GridRow {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(group.ip ?? t("devices.unknownIp"))
+                                Text(group.ip ?? group.mobileLabel ?? t("devices.unknownIp"))
                                 Text(group.devices.map { $0.deviceName ?? $0.deviceId }.joined(separator: ", "))
                                     .font(.caption2)
                                     .foregroundColor(.secondary)
@@ -190,7 +185,7 @@ struct SettingsView: View {
     }
 
     private func save() {
-        if let error = model.saveConnection(hubUrl: hubUrl, newToken: tokenInput) {
+        if let error = model.saveConnection(hubUrl: hubUrl, newToken: "") {
             connectionFailed = true
             connectionMessage = "\(t("connection.saveFailed")) · \(error)"
             return
@@ -198,7 +193,7 @@ struct SettingsView: View {
         connectionFailed = false
         connectionMessage = t("connection.saved")
         hubUrl = model.settings.hubUrl
-        tokenInput = ""
+
     }
 }
 

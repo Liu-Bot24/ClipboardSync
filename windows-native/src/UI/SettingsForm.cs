@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using ClipboardSync.Core;
+using ClipboardSync.Platform;
 
 namespace ClipboardSync.UI;
 
@@ -25,12 +26,12 @@ internal sealed class SettingsForm : DpiForm
     private readonly CheckField _pauseSend = Option(), _pauseReceive = Option(), _autoLaunch = Option();
     private readonly Card _connection = new(CardKind.Section), _ignore = new(CardKind.Section);
     private readonly DisclosureHeader _connectionHeader = new(), _ignoreHeader = new();
-    private readonly TextLabel _serverLabel = FieldLabel(), _tokenLabel = FieldLabel(), _recentLabel = FieldLabel(), _rulesLabel = FieldLabel();
-    private readonly InputBox _server = new(), _token = new(password: true), _rules = new(multiline: true);
+    private readonly TextLabel _serverLabel = FieldLabel(), _recentLabel = FieldLabel(), _rulesLabel = FieldLabel();
+    private readonly InputBox _server = new(), _rules = new(multiline: true);
     private readonly CheckField _ignoreUnknown = new() { FontKind = UiFont.Small, Gap = 9, LeadMargin = 4 };
     private readonly TextLabel _noSources = new() { FontKind = UiFont.Tiny, ColorOf = p => p.Muted };
     private readonly List<SourceRow> _sourceRows = new();
-    private readonly FlatButton _saveConnection = new(), _saveIgnore = new();
+    private readonly FlatButton _pairing = new(), _saveConnection = new(), _saveIgnore = new();
     private readonly DeviceTable _devices = new();
     private readonly FlatButton _quit = new() { FontKind = UiFont.BodySemibold };
     private readonly FormEdits _connectionEdits = new(), _ignoreEdits = new();
@@ -50,7 +51,7 @@ internal sealed class SettingsForm : DpiForm
         KeyPreview = true;
 
         _options.Controls.AddRange(new Control[] { _pauseSend, _pauseReceive, _autoLaunch });
-        _connection.Controls.AddRange(new Control[] { _connectionHeader, _serverLabel, _server, _tokenLabel, _token, _saveConnection });
+        _connection.Controls.AddRange(new Control[] { _connectionHeader, _serverLabel, _server, _pairing, _saveConnection });
         _ignore.Controls.AddRange(new Control[] { _ignoreHeader, _ignoreUnknown, _recentLabel, _noSources, _rulesLabel, _rules, _saveIgnore });
         _body.Controls.AddRange(new Control[] { _options, _connection, _ignore, _devices });
         Controls.AddRange(new Control[] { _title, _status, _history, _refresh, _body, _quit });
@@ -59,7 +60,7 @@ internal sealed class SettingsForm : DpiForm
         tab = 0;
         foreach (var control in new Control[] { _options, _connection, _ignore, _devices }) control.TabIndex = tab++;
         tab = 0;
-        foreach (var control in new Control[] { _connectionHeader, _server, _token, _saveConnection }) control.TabIndex = tab++;
+        foreach (var control in new Control[] { _connectionHeader, _server, _pairing, _saveConnection }) control.TabIndex = tab++;
         tab = 0;
         foreach (var control in new Control[] { _ignoreHeader, _ignoreUnknown, _rules, _saveIgnore }) control.TabIndex = tab++;
         _rules.Box.ScrollBars = ScrollBars.None;
@@ -72,11 +73,12 @@ internal sealed class SettingsForm : DpiForm
         _pauseReceive.Toggled += async value => { if (!_rendering) await _app.UpdateAsync(new() { PauseReceive = value }); };
         _autoLaunch.Toggled += async value => { if (!_rendering) await _app.UpdateAsync(new() { AutoLaunch = value }); };
         _server.Box.TextChanged += (_, _) => { if (!_rendering) _connectionEdits.Edited(); };
-        _token.Box.TextChanged += (_, _) => { if (!_rendering) _connectionEdits.Edited(); };
+
         _rules.Box.TextChanged += (_, _) => { if (!_rendering) _ignoreEdits.Edited(); };
         _ignoreUnknown.Toggled += _ => { if (!_rendering) _ignoreEdits.Edited(); };
         _server.Box.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SaveAsync(connection: true); } };
-        _token.Box.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await SaveAsync(connection: true); } };
+
+        _pairing.Click += (_, _) => { using var window = new PairingForm(_app, _language); window.ShowDialog(this); Arrange(); };
         _saveConnection.Click += async (_, _) => await SaveAsync(connection: true);
         _saveIgnore.Click += async (_, _) => await SaveAsync(connection: false);
         _connectionHeader.Toggled += Arrange;
@@ -84,10 +86,10 @@ internal sealed class SettingsForm : DpiForm
         _devices.Toggle += async (row, column) =>
             await _app.UpdateRuleAsync(row.Key, column, (column == RuleColumn.Send ? row.Send : row.Receive) != GroupCheckState.On);
         _body.Scrolled += Arrange;
-        foreach (var input in new[] { _server, _token, _rules })
+        foreach (var input in new[] { _server, _rules })
             input.Box.GotFocus += (_, _) => _body.ScrollIntoView(input);
         Activated += (_, _) => _hasActivated = true;
-        Deactivate += (_, _) => { if (_hasActivated) Hide(); };
+        Deactivate += (_, _) => { if (_hasActivated && Enabled) Hide(); };
         FormClosing += (_, e) =>
         {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
@@ -123,8 +125,8 @@ internal sealed class SettingsForm : DpiForm
             _pauseSend.Checked = settings.PauseSend;
             _pauseReceive.Checked = settings.PauseReceive;
             _autoLaunch.Checked = settings.AutoLaunch;
-            if (_connectionEdits.CanRender(_server.Box.Focused || _token.Box.Focused)) LoadConnection(settings);
-            _token.Box.Cue = TokenCue(settings);
+            if (_connectionEdits.CanRender(_server.Box.Focused)) LoadConnection(settings);
+            _server.Box.ReadOnly = DeviceBinding.Active != null;
             if (_ignoreEdits.CanRender(_rules.Box.Focused || _ignoreUnknown.Focused)) LoadIgnore(settings);
             if (settings.HubUrl.Length == 0) _connectionHeader.Expanded = true;
             if (languageChanged || !ReferenceEquals(_sources, sources)) LoadSources(sources);
@@ -145,7 +147,7 @@ internal sealed class SettingsForm : DpiForm
         _connectionHeader.Text = T("connection.section");
         _ignoreHeader.Text = T("ignore.section");
         _server.Box.AccessibleName = _serverLabel.Text = T("connection.server");
-        _token.Box.AccessibleName = _tokenLabel.Text = T("connection.token");
+        _pairing.Text = _language == "en" ? "Pair devices" : "配对设备";
         _ignoreUnknown.Text = T("ignore.unknownSource");
         _recentLabel.Text = T("ignore.recentSources");
         _noSources.Text = T("ignore.noRecentSources");
@@ -166,14 +168,9 @@ internal sealed class SettingsForm : DpiForm
         _tips.SetToolTip(_refresh, _refresh.AccessibleName = T("action.refresh"));
     }
 
-    private string TokenCue(ClientSettings settings) =>
-        T(settings.Token.Length == 0 ? "connection.tokenEmpty" : "connection.tokenConfigured");
-
     private void LoadConnection(ClientSettings settings)
     {
         _server.Box.Text = settings.HubUrl;
-        _token.Box.Clear();
-        _token.Box.Cue = TokenCue(settings);
     }
 
     private void LoadIgnore(ClientSettings settings)
@@ -192,13 +189,14 @@ internal sealed class SettingsForm : DpiForm
 
     private async Task SaveAsync(bool connection)
     {
+        if (connection && DeviceBinding.Active != null) return;
         var edits = connection ? _connectionEdits : _ignoreEdits;
         var version = edits.BeginSave();
         var patch = connection
             ? new SettingsPatch { HubUrl = _server.Box.Text.Trim() }
             : new SettingsPatch { IgnoreUnknownSource = _ignoreUnknown.Checked,
                 IgnoredSourcePatterns = SourceIgnorePolicy.NormalizeIgnoredSourcePatterns(_rules.Box.Text) };
-        if (connection && _token.Box.TextLength > 0) patch.Token = _token.Box.Text;
+
         var result = await _app.UpdateAsync(patch);
         if (IsDisposed || !edits.Complete(version, result.SettingsSaved)) return;
         _saveError = result.SettingsSaved ? null : result.Status.Message ?? "";
@@ -253,12 +251,12 @@ internal sealed class SettingsForm : DpiForm
     protected override void OnUiScaleChanged()
     {
         if (!_ready) return;
-        foreach (var input in new[] { _server, _token, _rules }) input.ApplyTheme();
+        foreach (var input in new[] { _server, _rules }) input.ApplyTheme();
     }
 
     protected override void ApplyTheme()
     {
-        foreach (var input in new[] { _server, _token, _rules }) input.ApplyTheme();
+        foreach (var input in new[] { _server, _rules }) input.ApplyTheme();
         Arrange();
     }
 
@@ -321,13 +319,14 @@ internal sealed class SettingsForm : DpiForm
         int cy = 1 + headerH + 1 + Px(8);
         Place(_connectionHeader, 1, 1, w - 2, headerH);
         cy += PlaceField(_serverLabel, _server, cy, inputH) + gap;
-        cy += PlaceField(_tokenLabel, _token, cy, inputH) + gap;
+        Place(_pairing, gridPadX, cy, _pairing.PreferredWidth(12), saveH);
         int saveW = _saveConnection.PreferredWidth(12);
         Place(_saveConnection, w - 1 - gridPadX - saveW, cy, saveW, saveH);
         cy += saveH + Px(10) + 1;
         int connectionH = connectionOpen ? cy : 1 + headerH + 1;
         _connection.DividerY = connectionOpen ? 1 + headerH : -1;
-        foreach (Control child in new Control[] { _serverLabel, _server, _tokenLabel, _token, _saveConnection }) child.Visible = connectionOpen;
+        foreach (Control child in new Control[] { _serverLabel, _server, _pairing, _saveConnection }) child.Visible = connectionOpen;
+        _saveConnection.Visible = connectionOpen && DeviceBinding.Active == null;
         Place(_connection, x, y - offset, w, connectionH);
         y += connectionH + Px(14);
 

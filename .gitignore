@@ -20,3 +20,13 @@ windows-native/release/
 windows-native/out/
 windows-native/obj/
 windows-native/tests/bin/
+android-native/.gradle/
+android-native/.kotlin/
+android-native/**/build/
+android-native/local.properties
+android-native/**/*.jks
+android-native/**/*.keystore
+ios-native/**/xcuserdata/
+ios-native/build/
+ios-native/DerivedData/
+mobile-hub/state/

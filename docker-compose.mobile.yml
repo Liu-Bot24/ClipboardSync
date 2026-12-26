@@ -1,0 +1,10 @@
+services:
+  clipboard-hub:
+    build:
+      context: .
+      target: mobile
+    environment:
+      CLIPBOARD_MOBILE_PORT: "8788"
+      CLIPBOARD_MOBILE_DIRECTORY: /data/mobile
+    ports:
+      - "${CLIPBOARD_HUB_BIND_IP:-0.0.0.0}:8788:8788"

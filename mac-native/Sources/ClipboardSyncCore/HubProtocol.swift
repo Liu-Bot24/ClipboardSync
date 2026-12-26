@@ -154,9 +154,11 @@ public enum HubAPIError: Error, LocalizedError {
 /// REST endpoints used next to the WebSocket: devices, config, history, clear history.
 public struct HubAPI: @unchecked Sendable {
     private let session: URLSession
+    private let authorize: (URLRequest) throws -> URLRequest
 
-    public init(session: URLSession = .shared) {
+    public init(session: URLSession = .shared, authorize: @escaping (URLRequest) throws -> URLRequest = { $0 }) {
         self.session = session
+        self.authorize = authorize
     }
 
     public func devices(hubUrl: String, token: String?) async throws -> [Device] {
@@ -182,6 +184,7 @@ public struct HubAPI: @unchecked Sendable {
     }
 
     private func json(_ request: URLRequest) async throws -> [String: Any] {
+        let request = try authorize(request)
         let (data, response): (Data, URLResponse) = try await withCheckedThrowingContinuation { continuation in
             session.dataTask(with: request) { data, response, error in
                 if let error {

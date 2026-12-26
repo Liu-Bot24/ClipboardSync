@@ -15,3 +15,10 @@ clipboard-sync.config.json
 .DS_Store
 tmp/
 assets/ClipboardSync.iconset/
+**/node_modules/
+mobile-hub/state/
+android-native/
+ios-native/
+mac-native/
+windows-native/
+native-win-prototype/

@@ -63,6 +63,13 @@ export function readConfig(env = process.env) {
     duplicateContentWindowMs: env.CLIPBOARD_HUB_DUPLICATE_CONTENT_WINDOW_MS !== undefined
       ? parseNonNegativeInteger(env.CLIPBOARD_HUB_DUPLICATE_CONTENT_WINDOW_MS, 'CLIPBOARD_HUB_DUPLICATE_CONTENT_WINDOW_MS')
       : 30_000,
+    ...(env.CLIPBOARD_MOBILE_PORT ? {
+      mobile: {
+        port: parsePositiveInteger(env.CLIPBOARD_MOBILE_PORT, 'CLIPBOARD_MOBILE_PORT'),
+        host: env.CLIPBOARD_MOBILE_HOST || env.CLIPBOARD_HUB_HOST || '0.0.0.0',
+        directory: env.CLIPBOARD_MOBILE_DIRECTORY || '/data/mobile'
+      }
+    } : {}),
     token
   };
 }

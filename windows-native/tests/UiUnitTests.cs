@@ -54,9 +54,11 @@ internal static class UiUnitTests
             var rows = DeviceRow.Build(new[]
             {
                 new Device("self", Ip: "192.0.2.3"), new Device("a", Ip: "192.0.2.3"),
-                new Device("b", Ip: "192.0.2.3"), new Device("no-address")
+                new Device("b", Ip: "192.0.2.3"), new Device("no-address"),
+                new Device("mobile-12345678-0000-0000-0000-123456789012", "iPhone")
             }, settings);
-            AssertEx.Equal(2, rows.Length);
+            AssertEx.Equal(3, rows.Length);
+            AssertEx.Equal("iPhone · 1234", rows[2].Label);
             AssertEx.Equal(new DeviceRow("192.0.2.3", "192.0.2.3", GroupCheckState.Mixed, GroupCheckState.Off), rows[0]);
             AssertEx.Equal(new DeviceRow("no-address", "Unknown IP", GroupCheckState.On, GroupCheckState.On), rows[1]);
         });

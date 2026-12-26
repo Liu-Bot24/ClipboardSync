@@ -101,9 +101,17 @@ internal sealed class HiddenWindowLifetime : IDisposable
 
 internal sealed record DeviceRow(string Key, string Label, GroupCheckState Send, GroupCheckState Receive)
 {
+    private static string LabelFor(DeviceGroup group, string language)
+    {
+        if (group.Ip != null) return group.Ip;
+        if (group.Key.StartsWith("mobile-", StringComparison.Ordinal) && group.Key.Length == 43)
+            return (group.Devices[0].DeviceName ?? "Mobile") + " · " + group.Key.Substring(7, 4);
+        return I18n.T(language, "devices.unknownIp");
+    }
+
     public static DeviceRow[] Build(IReadOnlyList<Device> devices, ClientSettings settings) =>
         DeviceGroup.PeerGroups(devices, settings.DeviceId).Select(group => new DeviceRow(
-            group.Key, group.Ip ?? I18n.T(settings.Language, "devices.unknownIp"),
+            group.Key, LabelFor(group, settings.Language),
             group.GetState(RuleColumn.Send, settings), group.GetState(RuleColumn.Receive, settings))).ToArray();
 }
 

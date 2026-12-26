@@ -4,25 +4,37 @@ import Foundation
 /// `URLSessionWebSocketTask` behind the core's `HubTransport`. One URLSession per
 /// connection, delegate callbacks on the main queue.
 final class URLSessionTransportFactory: HubTransportFactory {
+    var pair: DesktopPair?
     /// Upper bound for one incoming message (Hub payload limit 32 MiB as base64 plus JSON).
     static let maxMessageBytes = 64 * 1024 * 1024
 
     func connect(request: URLRequest, events: HubTransportEvents) -> HubTransport {
-        URLSessionTransport(request: request, events: events)
+        URLSessionTransport(request: request, events: events, pair: pair)
     }
 }
 
 final class URLSessionTransport: NSObject, HubTransport, URLSessionWebSocketDelegate {
     private let events: HubTransportEvents
+    private let trust: HubTrust?
     private var session: URLSession?
     private var task: URLSessionWebSocketTask?
     private var opened = false
     private var finished = false
     private(set) var bufferedBytes = 0
 
-    init(request: URLRequest, events: HubTransportEvents) {
+    init(request: URLRequest, events: HubTransportEvents, pair: DesktopPair?) {
         self.events = events
+        self.trust = pair?.trust
         super.init()
+        var request = request
+        if let pair {
+            do { request = try pair.sign(request) }
+            catch {
+                finished = true
+                DispatchQueue.main.async { events.onError(error.localizedDescription); events.onClose(1006, "") }
+                return
+            }
+        }
         let configuration = URLSessionConfiguration.ephemeral
         // Connect directly like the Electron client (`ws` ignores system proxies); a LAN Hub
         // must not be routed through an HTTP proxy.
@@ -144,6 +156,17 @@ final class URLSessionTransport: NSObject, HubTransport, URLSessionWebSocketDele
     }
 
     // MARK: URLSessionWebSocketDelegate
+
+    func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        if let trust { trust.urlSession(session, didReceive: challenge, completionHandler: completionHandler) }
+        else { completionHandler(.performDefaultHandling, nil) }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
 
     func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
         guard webSocketTask === task, !finished, !opened else { return }

@@ -1,4 +1,5 @@
 import http from 'node:http';
+import https from 'node:https';
 import { URL } from 'node:url';
 import { WebSocketServer } from 'ws';
 
@@ -143,13 +144,51 @@ export async function createClipboardHubServer(config) {
   let queuedBytes = 0;
   let queuedEntries = 0;
 
-  function currentDevices() {
+  function desktopDevices() {
     return [...clients.values()].map((client) => ({
       deviceId: client.deviceId,
       deviceName: client.deviceName,
       ip: client.ip,
       connectedAt: client.connectedAt
     }));
+  }
+
+  // Approved phones are addressable even while suspended. They do not count as
+  // live WebSockets. Omitting an IP avoids inheriting another DHCP user's rules.
+  const mobile = config.mobile && await import('../mobile-hub/server.js').then(({ mobileServer }) =>
+    mobileServer(config.mobile, {
+      store, desktopDevices, maxPayloadBytes: config.maxPayloadBytes,
+      changed(id) {
+        if (id) {
+          const ws = clientsByDeviceId.get(id);
+          if (ws) {
+            clients.delete(ws);
+            clientsByDeviceId.delete(id);
+            ws.terminate();
+          }
+          receiverFiltersByDeviceId.delete(id);
+        }
+        broadcastDevices();
+      },
+      visible: (id, event) => shouldSeeHistoryEvent(id, event, receiverFilterForDevice(id)),
+      publish: event => publish(event)
+    }));
+
+  function currentDevices() {
+    return desktopDevices().concat(mobile ? mobile.devices() : []);
+  }
+
+  async function publish(event, sender) {
+    const stored = await store.append(event);
+    if (!stored) return { status: 'duplicate' };
+    const serialized = JSON.stringify(stored);
+    let forwarded = 0;
+    for (const [peer, info] of clients.entries()) {
+      if (peer.readyState === peer.OPEN &&
+          shouldReceiveLiveEvent(info.deviceId, stored, peer === sender, info.receiverFilter) &&
+          sendSocketJson(peer, serialized) && peer !== sender) forwarded++;
+    }
+    return { status: 'stored', id: stored.id, forwarded };
   }
 
   function broadcastDevices() {
@@ -170,13 +209,31 @@ export async function createClipboardHubServer(config) {
     return client?.receiverFilter || receiverFiltersByDeviceId.get(deviceId) || defaultReceiverFilter;
   }
 
-  const server = http.createServer((request, response) => {
+  function authorize(request, url) {
+    if (!mobile) return isAuthorized(request, url, config.token);
+    try {
+      const id = mobile.desktop(request);
+      return !url.searchParams.has('deviceId') || parseDeviceId(url) === id;
+    } catch { return false; }
+  }
+
+  const server = mobile ? https.createServer(mobile.tls) : http.createServer();
+  server.on('request', (request, response) => {
     let url;
     try { url = new URL(request.url, 'http://localhost'); } catch {
       sendJson(response, 400, { error: 'invalid request URL' });
       return;
     }
 
+    if (mobile && url.pathname.startsWith('/v1/pair/')) {
+      void mobile.pairing(request, response, url.pathname, false);
+      return;
+    }
+    if ((mobile || url.pathname !== '/health') && !authorize(request, url)) {
+      sendJson(response, 401, {error:'unauthorized'});
+      return;
+    }
+    response.setHeader('Cache-Control', 'no-store');
     if (request.method === 'GET' && url.pathname === '/health') {
       sendJson(response, 200, {
         status: 'ok',
@@ -188,10 +245,6 @@ export async function createClipboardHubServer(config) {
     }
 
     if (request.method === 'GET' && url.pathname === '/v1/history') {
-      if (!isAuthorized(request, url, config.token)) {
-        sendJson(response, 401, { error: 'unauthorized' });
-        return;
-      }
       const deviceId = parseDeviceId(url);
       if (!deviceId) {
         sendJson(response, 400, { error: 'invalid deviceId' });
@@ -205,19 +258,11 @@ export async function createClipboardHubServer(config) {
     }
 
     if (request.method === 'GET' && url.pathname === '/v1/config') {
-      if (!isAuthorized(request, url, config.token)) {
-        sendJson(response, 401, { error: 'unauthorized' });
-        return;
-      }
       sendJson(response, 200, hubConfigPayload(config));
       return;
     }
 
     if (request.method === 'DELETE' && url.pathname === '/v1/history') {
-      if (!isAuthorized(request, url, config.token)) {
-        sendJson(response, 401, { error: 'unauthorized' });
-        return;
-      }
       store.clear()
         .then((cleared) => {
           broadcastHistoryCleared();
@@ -228,10 +273,6 @@ export async function createClipboardHubServer(config) {
     }
 
     if (request.method === 'GET' && url.pathname === '/v1/devices') {
-      if (!isAuthorized(request, url, config.token)) {
-        sendJson(response, 401, { error: 'unauthorized' });
-        return;
-      }
       sendJson(response, 200, { devices: currentDevices() });
       return;
     }
@@ -251,19 +292,19 @@ export async function createClipboardHubServer(config) {
       socket.destroy();
       return;
     }
-    if (!isAuthorized(request, url, config.token)) {
+    if (!authorize(request, url)) {
       socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
       socket.destroy();
       return;
     }
 
     const deviceId = parseDeviceId(url);
-    if (!deviceId) {
+    if (!deviceId || (mobile && /^mobile-[0-9a-f-]{36}$/.test(deviceId))) {
       socket.write('HTTP/1.1 400 Bad Request\r\n\r\n');
       socket.destroy();
       return;
     }
-    const deviceName = parseDeviceName(url, deviceId);
+    const deviceName = mobile ? mobile.desktopName(deviceId) : parseDeviceName(url, deviceId);
     const ip = normalizeRemoteIp(request.socket.remoteAddress);
 
     wss.handleUpgrade(request, socket, head, (ws) => {
@@ -282,6 +323,7 @@ export async function createClipboardHubServer(config) {
     // is alive, so a stale handshake cannot evict the current one.
     function register() {
       if (registered || ws.readyState !== ws.OPEN) return;
+      if (mobile && !mobile.paired(clientInfo.deviceId)) { ws.terminate(); return; }
       registered = true;
       clearTimeout(proofTimer);
       pendingClients.delete(ws);
@@ -368,23 +410,13 @@ export async function createClipboardHubServer(config) {
           maxPayloadBytes: config.maxPayloadBytes,
           sourceDeviceId: senderInfo.deviceId
         });
-        const stored = await store.append({ ...normalized, sourceIp: senderInfo.ip });
-        if (!stored) {
+        const result = await publish({ ...normalized, sourceIp: senderInfo.ip }, ws);
+        if (result.status === 'duplicate') {
           sendSocketJson(ws, { type: 'clipboard.ack', clientEventId: normalized.clientEventId, status: 'duplicate' });
           return;
         }
 
-        const serialized = JSON.stringify(stored);
-        for (const [peer, peerInfo] of clients.entries()) {
-          if (
-            peer.readyState !== peer.OPEN ||
-            !shouldReceiveLiveEvent(peerInfo.deviceId, stored, peer === ws, peerInfo.receiverFilter)
-          ) {
-            continue;
-          }
-          sendSocketJson(peer, serialized);
-        }
-        if (normalized.clientEventId) sendSocketJson(ws, { type: 'clipboard.ack', clientEventId: normalized.clientEventId, id: stored.id, status: 'stored' });
+        if (normalized.clientEventId) sendSocketJson(ws, { type: 'clipboard.ack', clientEventId: normalized.clientEventId, id: result.id, status: 'stored' });
       } catch (error) {
         const message =
           error instanceof SyntaxError || error instanceof ValidationError
@@ -416,6 +448,10 @@ export async function createClipboardHubServer(config) {
         server.once('error', reject);
         server.listen(config.port, config.host, resolve);
       });
+      if (mobile) {
+        try { await mobile.listen(); }
+        catch (error) { server.close(); throw error; }
+      }
       heartbeat = setInterval(() => {
         for (const ws of clients.keys()) {
           if (!ws.isAlive) { ws.terminate(); continue; }
@@ -430,12 +466,15 @@ export async function createClipboardHubServer(config) {
     address() {
       return server.address();
     },
+    mobileAddress() { return mobile?.address(); },
     async close() {
       clearInterval(heartbeat);
       clearInterval(maintenance);
+      if (mobile) await mobile.close();
       for (const client of [...clients.keys(), ...pendingClients]) {
         client.terminate();
       }
+      if (mobile) server.closeAllConnections();
       await new Promise((resolve, reject) => {
         server.close((error) => (error ? reject(error) : resolve()));
       });

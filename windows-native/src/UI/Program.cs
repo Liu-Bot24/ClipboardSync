@@ -15,6 +15,11 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.Length == 3 && (args[0] == "--pair-export" || args[0] == "--pair-check" || args[0] == "--pair-probe"))
+        {
+            try { DeviceBinding.Command(args).GetAwaiter().GetResult(); return 0; }
+            catch (Exception e) { File.WriteAllText(args[2] + ".error", e.GetBaseException().GetType().Name); return 1; }
+        }
         var defaultDirectory = Path.GetDirectoryName(ConfigStore.DefaultNativeConfigPath())!;
         StartupOptions startup;
         try
@@ -54,7 +59,13 @@ internal static class Program
             EnableElectronMigration = useDefaultIntegration
         });
 
-        try { store.LoadAsync().GetAwaiter().GetResult(); }
+        try
+        {
+            store.LoadAsync().GetAwaiter().GetResult();
+            DeviceBinding.Load(startup.Directory, store.Get());
+            if (DeviceBinding.Active is { } paired && (store.Get().HubUrl != paired.Origin || store.Get().Token.Length != 0))
+                store.UpdateAsync(new SettingsPatch { HubUrl = paired.Origin, Token = "" }).GetAwaiter().GetResult();
+        }
         catch (Exception ex)
         {
             Trace.TraceError(ex.GetType().FullName);

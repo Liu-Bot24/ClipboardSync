@@ -29,7 +29,9 @@ final class AppModel: NSObject, ObservableObject {
     private var token: String?
     private let scheduler = MainQueueScheduler()
     private let statusTracker: StatusTracker
-    private let api: HubAPI
+    private var api: HubAPI
+    @Published private(set) var pair: DesktopPair?
+    private let transportFactory = URLSessionTransportFactory()
     private let backend = PasteboardBackend()
     private let network = NetworkWatcher()
     private var session: HubSession!
@@ -67,13 +69,28 @@ final class AppModel: NSObject, ObservableObject {
         super.init()
 
         if store.createdOnLoad { importElectronSettings() }
-        token = keychain.read()
+        let bindingFile = store.fileURL.deletingLastPathComponent().appendingPathComponent("pairing.json")
+        if FileManager.default.fileExists(atPath:bindingFile.path) {
+            do {
+                let binding = try HubBinding.read(Data(contentsOf:bindingFile))
+                let enrolled = try DesktopPair(binding,store:store)
+                try store.update { $0.hubUrl = binding.url }
+                pair = enrolled
+                transportFactory.pair = enrolled
+                api = HubAPI(session:enrolled.session,authorize:enrolled.sign)
+            } catch {
+                startupError = error.localizedDescription
+                settings.hubUrl = ""
+            }
+        } else {
+            token = keychain.read()
+        }
         hasToken = !(token ?? "").isEmpty
-        settings = store.settings
+        if startupError == nil { settings = store.settings }
 
         session = HubSession(
             settingsProvider: { [unowned self] in self.connectionSettings() },
-            transportFactory: URLSessionTransportFactory(),
+            transportFactory: transportFactory,
             scheduler: scheduler
         )
         session.onStatus = { [weak self] in self?.handleHubStatus($0) }
@@ -412,7 +429,22 @@ final class AppModel: NSObject, ObservableObject {
         refreshHistory()
     }
 
-    /// Saves the Hub URL and, when given, a new token. Returns an error message or nil.
+    func candidate(_ data: Data) throws -> DesktopPair {
+        try DesktopPair(HubBinding.read(data),store:store,create:true)
+    }
+
+    func join(_ approved: DesktopPair) throws {
+        try approved.save()
+        try updateSettings { $0.hubUrl = approved.binding.url }
+        token = nil
+        hasToken = false
+        pair = approved
+        transportFactory.pair = approved
+        api = HubAPI(session:approved.session,authorize:approved.sign)
+        restartConnection()
+    }
+
+    /// Legacy LAN profiles can still update their address.
     func saveConnection(hubUrl rawUrl: String, newToken: String) -> String? {
         let hubUrl: String
         do {
@@ -420,6 +452,7 @@ final class AppModel: NSObject, ObservableObject {
         } catch {
             return t("status.invalidHubUrl")
         }
+        guard pair == nil else { return PairingError.invalid.localizedDescription }
         var changed = hubUrl != settings.hubUrl
         if !newToken.isEmpty && newToken != token {
             do {

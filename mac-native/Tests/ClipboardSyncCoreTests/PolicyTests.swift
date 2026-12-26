@@ -208,6 +208,14 @@ final class PolicyTests: XCTestCase {
         XCTAssertEqual(groups[0].state(.send, settings: makeSettings(byIp: ["192.0.2.20": rule(false, true)])), .off)
     }
 
+    func testMobilePeersRemainIndividuallyAddressableWithoutAnIP() {
+        let id = "mobile-12345678-0000-0000-0000-123456789012"
+        let groups = DeviceGroup.peerGroups(devices: [Device(deviceId: id), Device(deviceId: "other")], selfDeviceId: "mac")
+        XCTAssertEqual(groups[0].key, id)
+        XCTAssertEqual(groups[0].mobileLabel, "Mobile · 1234")
+        XCTAssertNil(groups[1].mobileLabel)
+    }
+
     func testIpAddressDetection() {
         XCTAssertTrue(IPAddress.isValid("192.168.1.5"))
         XCTAssertTrue(IPAddress.isValid("fe80::1"))

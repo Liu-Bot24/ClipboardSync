@@ -109,7 +109,11 @@ public sealed class ClientWebSocketSocket : IHubSocket
         _ws.Options.Proxy = null;
         _ws.Options.KeepAliveInterval = options.KeepAliveInterval;
 
-        if (!string.IsNullOrEmpty(bearerToken))
+        if (DeviceBinding.Active is { } device)
+        {
+            _ws.Options.SetRequestHeader("Authorization", device.Sign(wsUrl, "GET"));
+        }
+        else if (!string.IsNullOrEmpty(bearerToken))
         {
             ValidateHeaderToken(bearerToken!);
             _ws.Options.SetRequestHeader("Authorization", "Bearer " + bearerToken);
@@ -489,6 +493,7 @@ public sealed class HttpHubRestClient : IHubRestClient, IDisposable
         _handler = new HttpClientHandler
         {
             UseProxy = false,
+            AllowAutoRedirect = false,
             Proxy = null,
             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate
         };
@@ -512,7 +517,11 @@ public sealed class HttpHubRestClient : IHubRestClient, IDisposable
 
         using var request = new HttpRequestMessage(new HttpMethod(method), url);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
-        if (!string.IsNullOrEmpty(bearerToken))
+        if (DeviceBinding.Active is { } device)
+        {
+            request.Headers.Add("Authorization", device.Sign(url, method));
+        }
+        else if (!string.IsNullOrEmpty(bearerToken))
         {
             ClientWebSocketSocket.ValidateHeaderToken(bearerToken!);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearerToken);
