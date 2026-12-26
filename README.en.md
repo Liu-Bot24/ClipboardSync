@@ -8,6 +8,8 @@
 
 ClipboardSync is a self-hosted LAN clipboard sharing tool. Run the Hub on a NAS, server, or always-on computer, then sync text, links, code snippets, images, and screenshots between macOS and Windows clients.
 
+**[Download 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.0)** · Windows, macOS and the Hub support phone pairing. Install the Android APK or build and sign the iOS app from source. Send text and images from your phone or fetch the latest item from a computer.
+
 ## Features
 
 - Connect multiple macOS / Windows devices to the same Hub.
@@ -15,7 +17,8 @@ ClipboardSync is a self-hosted LAN clipboard sharing tool. Run the Hub on a NAS,
 - Show devices by IP, with `Send` / `Receive` enabled by default and configurable per device.
 - Keep the latest 150 history items by default and show the latest 30 in clients by default. Both values are configured on the Hub.
 - Selecting a history item pastes into the current target when possible, or writes it to the local clipboard when no input target is available.
-- Support `Pause Sending`, `Pause Receiving`, `Launch at Login`, `Always on Top`, and `Clear Global History`.
+- Support `Pause Sending`, `Pause Receiving`, `Launch at Login`, and `Always on Top`.
+- Clear removes items from this device’s list. To delete shared history on all devices, open the desktop history window, select the … menu and confirm deletion of shared history.
 - On Windows, ignore local copy sources by app name, process name, or window title, including unknown sources. Source detection and filtering are currently unavailable on macOS.
 
 ### Synchronization and retention limits
@@ -28,7 +31,7 @@ Images are limited to 32 MiB encoded, 64 × 1024 × 1024 pixels and 32768 pixels
 
 The history byte budget counts complete JSONL records, including Base64 and metadata. A record exceeding `CLIPBOARD_HUB_MAX_HISTORY_BYTES` is rejected explicitly. Count and age limits apply immediately to queries; file compaction runs at thresholds or on the approximately 60-second maintenance interval. `/health` exposes `historyMaintenance` failures. Committed events can still synchronize, while subsequent new events receive an error until storage recovers. Retained history remains available after reconnecting.
 
-Device IDs and a shared token provide routing among trusted devices, not individual device authentication. HTTP transport and JSONL history do not encrypt clipboard content. Use HTTPS or a trusted tunnel across untrusted networks and restrict access to the history directory.
+In legacy desktop mode, device IDs and a shared token provide routing among trusted devices, not individual device authentication. HTTP transport and JSONL history do not encrypt clipboard content. Use HTTPS or a trusted tunnel across untrusted networks and restrict access to the history directory.
 
 ## Demo Screenshots
 
@@ -43,6 +46,8 @@ Device IDs and a shared token provide routing among trusted devices, not individ
 
 ## Deploy the Hub
 
+Phone pairing requires a 0.4.0 Hub in paired mode. This uses HTTPS and device signatures on ports 8787 for desktops and 8788 for phones by default. The base Compose file below starts only the legacy desktop mode. Keep existing data, certificates and pairing settings when updating a paired Hub.
+
 The Hub is the relay service used by all clients. Prepare the project source on a device that can run Docker, then enter the project directory.
 
 ### Docker Compose
@@ -53,7 +58,7 @@ Copy the environment example:
 cp .env.example .env
 ```
 
-`.env` contains the following values. `CLIPBOARD_HUB_TOKEN` is optional. Leave it empty for a trusted LAN; set your own value only when you want clients to join with the same token.
+Existing desktop installations can keep their `CLIPBOARD_HUB_TOKEN` setting. Only use legacy mode on a trusted LAN.
 
 ```env
 CLIPBOARD_HUB_TOKEN=
@@ -114,7 +119,7 @@ docker run -d \
   clipboard-hub:local
 ```
 
-To require a token, add:
+Existing desktop installations can pass their original token with this option.
 
 ```bash
 -e CLIPBOARD_HUB_TOKEN="<your-token>"
@@ -136,8 +141,11 @@ Download clients from GitHub Releases:
 - macOS: [ClipboardSync-mac-arm64.dmg](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-mac-arm64.dmg)
 - Windows installer: [ClipboardSync-windows-x64-setup.exe](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64-setup.exe)
 - Windows portable: [ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
+- [Android APK](https://github.com/Liu-Bot24/ClipboardSync/releases/download/android-v0.4.0/ClipboardSync-Android-0.4.0.apk) · Android 8.0 or later. Read the [signing notes](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/android-v0.4.0) before replacing a debug build.
+- [iOS source](ios-native/) · Sign the app with your own Apple developer account.
+- [Hub 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.0/ClipboardSync-hub-0.4.0.zip) · For Linux, NAS and other Docker hosts.
 
-Both clients are native apps, written in Swift on macOS and C# on Windows. They use far less memory and disk space than the Electron clients of 0.2.0 and earlier.
+Both desktop clients are native apps, written in Swift on macOS and C# on Windows. They use far less memory and disk space than the Electron clients of 0.2.0 and earlier.
 
 ### Upgrading from 0.2.0 or Earlier
 
@@ -188,12 +196,16 @@ The packages are not code-signed, so Windows SmartScreen may say it protected yo
 
 ## Connect the Clients
 
+On a paired computer, open Send / Receive Settings → Connection → Pair devices. Choose Add phone and scan the single-use QR code on your phone. To add another computer, export a pairing file, open it on the new computer and approve the request on the trusted one. Paired devices reconnect automatically.
+
+### Legacy desktop mode
+
 In each client, open `Connection` and enter the Hub address:
 
 ```text
 http://<Hub IP>:8787
 ```
 
-If the Hub has no token, leave `Token (optional)` empty. If the Hub has `CLIPBOARD_HUB_TOKEN`, enter the same value in the client.
+Legacy desktops can keep their existing configuration. The 0.4.0 native apps have no shared token field. Use paired mode to add a new device.
 
 After saving, the client status should show `Connected`, and the shared clipboard is ready to use between connected devices.

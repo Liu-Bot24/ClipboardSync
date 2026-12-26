@@ -17,6 +17,9 @@
 AppId={{9071161B-27FA-4F49-B9C9-C4DD23805C42}
 AppName=ClipboardSync
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}.0
+VersionInfoProductVersion={#AppVersion}.0
+VersionInfoProductTextVersion={#AppVersion}
 AppVerName=ClipboardSync {#AppVersion}
 AppPublisher=ClipboardSync
 AppPublisherURL=https://github.com/Liu-Bot24/ClipboardSync

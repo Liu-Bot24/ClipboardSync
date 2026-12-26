@@ -1,8 +1,10 @@
 # ClipboardSync 原生 macOS 客户端
 
-用 Swift（AppKit + SwiftUI）写的菜单栏客户端，用来替代 Electron 版 Mac 客户端。它直接使用现有 Hub 协议，不需要改 Hub，可以和 Windows 上的 Electron 客户端同时使用。
+0.4.0 支持设备配对。在菜单栏打开「收发设置 → 连接 → 配对设备」，可添加手机、批准新电脑或撤销已配对设备。新电脑通过可信电脑导出的配对文件加入。
 
-> **v0.2.0 已在 Apple Silicon Mac 上构建并运行。** macOS CI 中的 76 个核心测试通过；实机已验证直连 Hub、与 Windows 双向同步文本和 PNG、无同步回环、历史自动粘贴及 Electron 设置导入。开机启动已开启并保存；注销后自动运行等尚未实测项目见文末。
+菜单栏客户端使用 Swift（AppKit + SwiftUI）。配对需要启用设备认证的 0.4.0 Hub。旧版桌面模式仍可连接原有局域网 Hub，旧 Electron 客户端不能加入配对模式。
+
+[下载 0.4.0 Mac 版](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.0/ClipboardSync-mac-arm64.dmg) · 适用于搭载 Apple Silicon 的 Mac，要求 macOS 13 或更高版本。
 
 ## 要求
 
@@ -44,7 +46,7 @@ open build/ClipboardSync.app
 
 ## 首次启动
 
-- 设置保存在 `~/Library/Application Support/dev.liuqi.clipboardsync.mac/config.json`，Hub 令牌保存在登录钥匙串（服务名 `dev.liuqi.clipboardsync.mac`）。
+- 设置保存在 `~/Library/Application Support/dev.liuqi.clipboardsync.mac/config.json`。配对模式在同目录的 `pairing.json` 记录 Hub 的公开地址和证书指纹。本机签名密钥优先由 Secure Enclave 保护，设备不支持时使用登录钥匙串。请勿复制其他电脑的设备配置。
 - 首次启动时，如果发现 Electron 版设置（`~/Library/Application Support/clipboard-hub/config.json`，也会查找 `Clipboard Sync/` 和 `ClipboardSync/`），会导入 Hub 地址、令牌、设备名、语言、暂停和收发规则。Electron 版通过本地代理 `127.0.0.1:18787` 连接时，会改用代理配置里的真实 Hub 地址。
 - 原生版使用新的设备 ID，因此和 Electron 版同时运行也不会在 Hub 上互相挤掉。其他设备上按 IP 设置的收发规则会自动应用到新 ID。
 - 切换前请退出 Electron 版，并关闭它的“开机启动”或删除它，避免两个客户端同时同步。
@@ -83,8 +85,9 @@ Electron 版在 macOS 上需要一个 C 写的本地代理（`127.0.0.1:18787`�
 - 用 `NSPasteboard.changeCount` 检测本机复制（每 0.3 秒读一次计数），只在计数变化时读取一次内容，图片不会被反复解码。
 - 用 `NSWorkspace` 激活通知记录前台应用，不轮询进程；点击历史时粘贴到之前的前台应用。
 - 菜单栏：状态、收发设置、历史（主窗口和最近条目，点击直接粘贴）、暂停发送、暂停接收、开机启动（SMAppService）、语言、退出。
-- 收发设置窗口：服务器和可选令牌、按 IP 分组的设备列表（每组发送/接收开关，组内设备设置不一致时显示混合状态）。
-- 历史窗口：缩略图、点击粘贴、右键复制或粘贴、清除全局历史（需点两次确认）、总在最前。窗口是不抢焦点的浮动面板，点击时输入焦点仍留在原来的应用里。
+- 收发设置窗口包含服务器地址和配对管理。电脑按 IP 分组，手机按独立设备列出。每组可切换发送和接收，组内设备设置不一致时显示混合状态。
+- 历史窗口支持缩略图、点击粘贴、右键复制或粘贴、总在最前。点击浮动面板时，输入焦点仍留在原来的应用里。
+- 点「清空」并确认只清本机列表。刷新或重启后旧记录仍会隐藏，新记录照常显示。仅在要永久删除所有设备的共享历史时，点「…」→「删除 NAS 上所有设备的共享历史…」并确认。两种操作都保留系统剪贴板。
 - 唤醒后和网络切换后立即重连；Hub 以 4000 关闭连接时约 30 秒后重试；30 秒心跳。
 - 只有 Hub 确认了本机接收策略后才显示“已连接”。
 
@@ -130,5 +133,5 @@ v0.2.0 已在 Apple Silicon Mac 上完成 AppKit/SwiftUI 构建、签名和实�
 
 - 自定义关闭码 4000 后的定时重连、带令牌的 WebSocket 握手及钥匙串读写、64 MiB 消息边界。
 - 延迟提供的 TIFF、不同应用的截图和图片类型，以及其他 macOS 版本上的面板首次点击和焦点行为。
-- 修改设备收发规则后的实际拦截、清除全局历史的确认流程。
+- 修改设备收发规则后的实际拦截、本机清空与共享历史删除的独立确认流程。
 - 睡眠唤醒和网络切换后的重连、注销或重启后的自动运行，以及长时间空闲的能耗表现。
