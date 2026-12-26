@@ -1,0 +1,42 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <application android:theme="@style/AppTheme" android:icon="@drawable/app_icon"
+        android:label="ClipboardSync" android:allowBackup="false" android:dataExtractionRules="@xml/privacy"
+        android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/*"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
+        <!-- The library's stock capture activity requests sensorLandscape. -->
+        <activity android:name="com.journeyapps.barcodescanner.CaptureActivity" tools:node="remove"/>
+        <activity android:name=".PairingScannerActivity" android:exported="false"
+            android:theme="@style/zxing_CaptureTheme" android:screenOrientation="portrait"
+            android:stateNotNeeded="true" android:windowSoftInputMode="stateAlwaysHidden"/>
+        <activity android:name=".QuickActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@style/QuickTheme"/>
+        <service android:name=".SendTile" android:icon="@drawable/send" android:label="@string/send"
+            android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
+        <service android:name=".ReceiveTile" android:icon="@drawable/receive" android:label="@string/receive"
+            android:exported="true" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
+        </service>
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.images" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/images"/>
+        </provider>
+    </application>
+</manifest>
