@@ -122,6 +122,12 @@ public enum ClientMessage {
 
     /// `targetDeviceIds` is omitted when nil: the Hub rejects `null` and treats a missing field as broadcast.
     public static func clipboardUpdate(_ snapshot: ClipboardSnapshot, clientEventId: String?, targetDeviceIds: [String]?) -> String {
+        let data = clipboardUpdateData(snapshot, clientEventId: clientEventId, targetDeviceIds: targetDeviceIds)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// HTTP signs and transmits the same bytes. Only the desktop WebSocket needs a String.
+    public static func clipboardUpdateData(_ snapshot: ClipboardSnapshot, clientEventId: String?, targetDeviceIds: [String]?) -> Data {
         var object: [String: Any] = [
             "type": "clipboard.update",
             "contentType": snapshot.contentType,
@@ -130,12 +136,15 @@ public enum ClientMessage {
         ]
         if let clientEventId { object["clientEventId"] = clientEventId }
         if let targetDeviceIds { object["targetDeviceIds"] = targetDeviceIds }
-        return serialize(object)
+        return serializeData(object)
     }
 
     static func serialize(_ object: [String: Any]) -> String {
-        guard let data = try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes]) else { return "{}" }
-        return String(decoding: data, as: UTF8.self)
+        String(decoding: serializeData(object), as: UTF8.self)
+    }
+
+    private static func serializeData(_ object: [String: Any]) -> Data {
+        (try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])) ?? Data("{}".utf8)
     }
 }
 

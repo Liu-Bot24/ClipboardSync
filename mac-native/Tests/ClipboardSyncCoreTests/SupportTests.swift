@@ -75,6 +75,32 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(snapshot.byteLength, png.count)
     }
 
+    func testMobileBodyMatchesWebSocketPayload() throws {
+        let snapshots: [ClipboardSnapshot] = [
+            .text("示例 / 🚲\n\t\"\\\u{0000}"),
+            .png(Data((0...255).map { UInt8($0) }))
+        ]
+        for snapshot in snapshots {
+            for id in [nil, "event-1"] as [String?] {
+                for targets in [nil, [], ["one", "two"]] as [[String]?] {
+                    let body = ClientMessage.clipboardUpdateData(snapshot, clientEventId: id, targetDeviceIds: targets)
+                    let desktop = ClientMessage.clipboardUpdate(snapshot, clientEventId: id, targetDeviceIds: targets)
+                    let object = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? NSDictionary)
+                    let other = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(desktop.utf8)) as? NSDictionary)
+                    XCTAssertEqual(object, other)
+                    XCTAssertEqual(object["content"] as? String, snapshot.content)
+                    XCTAssertEqual(object["contentType"] as? String, snapshot.contentType)
+                    XCTAssertEqual(object["encoding"] as? String, snapshot.encoding)
+                    XCTAssertEqual(object["type"] as? String, "clipboard.update")
+                    XCTAssertEqual(object["clientEventId"] as? String, id)
+                    XCTAssertEqual(object["targetDeviceIds"] as? [String], targets)
+                    if targets == nil { XCTAssertNil(object["targetDeviceIds"]) }
+                    if id == nil { XCTAssertNil(object["clientEventId"]) }
+                }
+            }
+        }
+    }
+
     func testSha256KnownVectors() {
         XCTAssertEqual(Hashing.sha256Hex(Data()), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
         XCTAssertEqual(Hashing.sha256Hex(Data("abc".utf8)), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")

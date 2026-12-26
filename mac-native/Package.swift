@@ -3,9 +3,10 @@ import PackageDescription
 
 let package = Package(
     name: "ClipboardSyncMac",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v13), .iOS(.v16)],
     products: [
-        .executable(name: "ClipboardSync", targets: ["ClipboardSync"])
+        .executable(name: "ClipboardSync", targets: ["ClipboardSync"]),
+        .library(name: "ClipboardSyncCore", targets: ["ClipboardSyncCore"])
     ],
     targets: [
         // Platform-independent protocol, policy and sync logic. No AppKit, so it is unit-testable.

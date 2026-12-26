@@ -1,0 +1,115 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		433548979C024CC63B5F3B8D /* ProjectDebug */ = {isa = XCBuildConfiguration; buildSettings = {
+			CLANG_ENABLE_MODULES = YES;
+			SWIFT_VERSION = 5.0;
+			IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+			SDKROOT = iphoneos;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			CLIPBOARD_BUNDLE_ID = dev.liuqi.clipboardsync.mobile;
+			MARKETING_VERSION = 0.4.0;
+			CURRENT_PROJECT_VERSION = 4;
+			CODE_SIGN_STYLE = Automatic;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			SWIFT_EMIT_LOC_STRINGS = YES;
+			DEVELOPMENT_LANGUAGE = zh-Hans;
+			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			SUPPORTS_MACCATALYST = NO;
+			SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			DEBUG_INFORMATION_FORMAT = dwarf;
+			ENABLE_TESTABILITY = YES;
+			SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+		}; name = Debug; };
+		B800A40FDE6F0A0218D9BCD2 /* ProjectRelease */ = {isa = XCBuildConfiguration; buildSettings = {
+			CLANG_ENABLE_MODULES = YES;
+			SWIFT_VERSION = 5.0;
+			IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+			SDKROOT = iphoneos;
+			TARGETED_DEVICE_FAMILY = "1,2";
+			CLIPBOARD_BUNDLE_ID = dev.liuqi.clipboardsync.mobile;
+			MARKETING_VERSION = 0.4.0;
+			CURRENT_PROJECT_VERSION = 4;
+			CODE_SIGN_STYLE = Automatic;
+			ENABLE_USER_SCRIPT_SANDBOXING = YES;
+			SWIFT_EMIT_LOC_STRINGS = YES;
+			DEVELOPMENT_LANGUAGE = zh-Hans;
+			SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+			SUPPORTS_MACCATALYST = NO;
+			SWIFT_COMPILATION_MODE = wholemodule;
+			DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+			VALIDATE_PRODUCT = YES;
+		}; name = Release; };
+		689997C79BA63D4A31FDE57B /* Project config */ = {isa = XCConfigurationList; buildConfigurations = (433548979C024CC63B5F3B8D, B800A40FDE6F0A0218D9BCD2, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		552AFB5EC1B6A8F3B1B9D25D /* CorePackage */ = {isa = XCLocalSwiftPackageReference; relativePath = "../mac-native"; };
+		4623F0895B4DAB402B547039 /* App product */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ClipboardSyncMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F7BADC345AD597FFF0A57636 /* Share product */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ClipboardSyncShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0A507C7FD96755AE33944148 /* App folder */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		42683445C773951BDB97F22B /* Shared folder */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		27CBBDE08BDCF297336193B5 /* Share folder */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Share; sourceTree = "<group>"; };
+		795A02A63DC9C1E86758E98F /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = "Assets.xcassets"; sourceTree = "<group>"; };
+		D43401F78D148C49CCAFA8C8 /* App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "App-Info.plist"; sourceTree = "<group>"; };
+		C9565027CA3BAD2603F41625 /* Share-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Share-Info.plist"; sourceTree = "<group>"; };
+		8A332E7B36AD528E127CC3D2 /* ClipboardSync.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "ClipboardSync.entitlements"; sourceTree = "<group>"; };
+		4EDC8BFAFC6BD936B849F38C /* Products */ = {isa = PBXGroup; children = (4623F0895B4DAB402B547039, F7BADC345AD597FFF0A57636, ); name = Products; sourceTree = "<group>"; };
+		EB814BE3CA3B78C0734C5605 /* Main */ = {isa = PBXGroup; children = (0A507C7FD96755AE33944148, 42683445C773951BDB97F22B, 27CBBDE08BDCF297336193B5, D43401F78D148C49CCAFA8C8, C9565027CA3BAD2603F41625, 795A02A63DC9C1E86758E98F, 8A332E7B36AD528E127CC3D2, 4EDC8BFAFC6BD936B849F38C, ); sourceTree = "<group>"; };
+		3FFE846326F83F77D809C6F4 /* App icons */ = {isa = PBXBuildFile; fileRef = 795A02A63DC9C1E86758E98F; };
+		4D9AF1DC4DDC78CA17B496A0 /* Embed extension */ = {isa = PBXBuildFile; fileRef = F7BADC345AD597FFF0A57636; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, );}; };
+		7512561D2F685534F3A83998 /* Embed */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (4D9AF1DC4DDC78CA17B496A0, ); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		EA7CDA4133BC0BA4C511196B /* Share proxy */ = {isa = PBXContainerItemProxy; containerPortal = 40290FCEB628B288D289B133; proxyType = 1; remoteGlobalIDString = B62FA9FD718BE202A2C18BC2; remoteInfo = ClipboardSyncShare; };
+		114D73745C0558C86540B2EE /* Share dependency */ = {isa = PBXTargetDependency; target = B62FA9FD718BE202A2C18BC2; targetProxy = EA7CDA4133BC0BA4C511196B; };
+		3830B57B6D76C1A917173F86 /* App core */ = {isa = XCSwiftPackageProductDependency; package = 552AFB5EC1B6A8F3B1B9D25D; productName = ClipboardSyncCore; };
+		6E0BC3BBCB0C76FEC9D1EC22 /* App link */ = {isa = PBXBuildFile; productRef = 3830B57B6D76C1A917173F86; };
+		764780A9BE5D2A2BDEF5BF1D /* App Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A7324A4AEF6D96D59891E139 /* App Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (6E0BC3BBCB0C76FEC9D1EC22, ); runOnlyForDeploymentPostprocessing = 0; };
+		8DF96536761EDDE6912A73CE /* App Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (3FFE846326F83F77D809C6F4, ); runOnlyForDeploymentPostprocessing = 0; };
+		B493C97B9D81CEB4F8AFFC0C /* App target */ = {isa = PBXNativeTarget; buildConfigurationList = 491FAEFCAAB4BF68BFBFF45C; buildPhases = (764780A9BE5D2A2BDEF5BF1D, A7324A4AEF6D96D59891E139, 8DF96536761EDDE6912A73CE, 7512561D2F685534F3A83998, ); buildRules = (); dependencies = (114D73745C0558C86540B2EE, ); fileSystemSynchronizedGroups = (0A507C7FD96755AE33944148, 42683445C773951BDB97F22B, ); name = ClipboardSyncMobile; packageProductDependencies = (3830B57B6D76C1A917173F86, ); productName = ClipboardSyncMobile; productReference = 4623F0895B4DAB402B547039; productType = "com.apple.product-type.application"; };
+		6CCC433D89988F3E2859E1DB /* AppDebug */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = "$(CLIPBOARD_BUNDLE_ID)";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			CODE_SIGN_ENTITLEMENTS = ClipboardSync.entitlements;
+			INFOPLIST_FILE = "App-Info.plist";
+			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+		}; name = Debug; };
+		60E450B27FD0D02DD5AA6B63 /* AppRelease */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = "$(CLIPBOARD_BUNDLE_ID)";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			CODE_SIGN_ENTITLEMENTS = ClipboardSync.entitlements;
+			INFOPLIST_FILE = "App-Info.plist";
+			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+		}; name = Release; };
+		491FAEFCAAB4BF68BFBFF45C /* App config */ = {isa = XCConfigurationList; buildConfigurations = (6CCC433D89988F3E2859E1DB, 60E450B27FD0D02DD5AA6B63, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		55B293E3E09B0D112AE0CB48 /* Share core */ = {isa = XCSwiftPackageProductDependency; package = 552AFB5EC1B6A8F3B1B9D25D; productName = ClipboardSyncCore; };
+		712A4823CCB996B066D3AFB5 /* Share link */ = {isa = PBXBuildFile; productRef = 55B293E3E09B0D112AE0CB48; };
+		2EF973652DCA71240E82A4A3 /* Share Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		250866507C077DEAB7908210 /* Share Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (712A4823CCB996B066D3AFB5, ); runOnlyForDeploymentPostprocessing = 0; };
+		AFA9D81E43FE88A685927B42 /* Share Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		B62FA9FD718BE202A2C18BC2 /* Share target */ = {isa = PBXNativeTarget; buildConfigurationList = 6454897E1A6CE9CA758229AD; buildPhases = (2EF973652DCA71240E82A4A3, 250866507C077DEAB7908210, AFA9D81E43FE88A685927B42, ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (27CBBDE08BDCF297336193B5, 42683445C773951BDB97F22B, ); name = ClipboardSyncShare; packageProductDependencies = (55B293E3E09B0D112AE0CB48, ); productName = ClipboardSyncShare; productReference = F7BADC345AD597FFF0A57636; productType = "com.apple.product-type.app-extension"; };
+		C728F94CCF07D04377190B0A /* ShareDebug */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = "$(CLIPBOARD_BUNDLE_ID).share";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			CODE_SIGN_ENTITLEMENTS = ClipboardSync.entitlements;
+			INFOPLIST_FILE = "Share-Info.plist";
+			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			SKIP_INSTALL = YES;
+			APPLICATION_EXTENSION_API_ONLY = YES;
+		}; name = Debug; };
+		3B4A3C349BD83CB77CF96AD6 /* ShareRelease */ = {isa = XCBuildConfiguration; buildSettings = {
+			PRODUCT_BUNDLE_IDENTIFIER = "$(CLIPBOARD_BUNDLE_ID).share";
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			CODE_SIGN_ENTITLEMENTS = ClipboardSync.entitlements;
+			INFOPLIST_FILE = "Share-Info.plist";
+			LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+			SKIP_INSTALL = YES;
+			APPLICATION_EXTENSION_API_ONLY = YES;
+		}; name = Release; };
+		6454897E1A6CE9CA758229AD /* Share config */ = {isa = XCConfigurationList; buildConfigurations = (C728F94CCF07D04377190B0A, 3B4A3C349BD83CB77CF96AD6, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		40290FCEB628B288D289B133 /* ClipboardSyncMobile */ = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastSwiftUpdateCheck = 1600; LastUpgradeCheck = 1600;}; buildConfigurationList = 689997C79BA63D4A31FDE57B; compatibilityVersion = "Xcode 16.0"; developmentRegion = "zh-Hans"; hasScannedForEncodings = 0; knownRegions = ("zh-Hans", en, Base, ); mainGroup = EB814BE3CA3B78C0734C5605; packageReferences = (552AFB5EC1B6A8F3B1B9D25D, ); productRefGroup = 4EDC8BFAFC6BD936B849F38C; projectDirPath = ""; projectRoot = ""; targets = (B493C97B9D81CEB4F8AFFC0C, B62FA9FD718BE202A2C18BC2, ); };
+	};
+	rootObject = 40290FCEB628B288D289B133;
+}
