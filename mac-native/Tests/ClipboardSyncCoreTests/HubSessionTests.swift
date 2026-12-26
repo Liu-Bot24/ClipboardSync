@@ -134,6 +134,38 @@ final class HubSessionTests: XCTestCase {
         XCTAssertEqual(session.reconnectAttempts, 0)
     }
 
+    func testRenewsBeforeResourceTimeoutAndRetiresOldTimers() {
+        let day: TimeInterval = 86_400
+        var timing = HubSession.Timing()
+        timing.heartbeat = 8 * day // Isolate renewal from ping/pong.
+        session = HubSession(settingsProvider: { [unowned self] in self.connection },
+                             transportFactory: factory, scheduler: scheduler, timing: timing)
+        let first = connectReady()
+        scheduler.advance(5 * day)
+        XCTAssertFalse(first.closed)
+        scheduler.advance(day)
+        XCTAssertTrue(first.closed)
+        XCTAssertEqual(factory.transports.count, 2)
+        XCTAssertFalse(session.receiverPolicyReady)
+        guard first.closed else { return }
+        let second = factory.last!
+        second.open()
+        second.receive(["type": "hub.receiver-policy-updated"])
+        XCTAssertTrue(session.receiverPolicyReady)
+        first.serverClose(4000)
+        scheduler.advance(day)
+        XCTAssertFalse(second.closed)
+        session.reconnectNow()
+        let third = factory.last!
+        third.open()
+        third.receive(["type": "hub.receiver-policy-updated"])
+        scheduler.advance(5 * day)
+        XCTAssertFalse(third.closed, "the old renewal must not replace a newer socket")
+        session.stop()
+        scheduler.advance(8 * day)
+        XCTAssertEqual(factory.transports.count, 3)
+    }
+
     func testHeartbeatTerminatesWhenPongIsMissing() {
         let transport = connectReady()
         scheduler.advance(30)

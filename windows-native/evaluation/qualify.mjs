@@ -171,6 +171,8 @@ async function runE2E() {
         assert.equal(recovered, media[0].sha256);
         await checkpoint('Evicted image recovered by ID and verified against exact bytes', { eventId: inbound[0].eventId });
 
+        const beforeSend = proxy.historyRequests;
+        assert.ok(beforeSend > 0, 'Expected an initial history fetch');
         await sendLocalText(peer, id, '原生中文 📋\n下一行\r\n末行');
         const outbound = [];
         // Windows clipboard images are published as PNG, including decoded JPEG and WebP.
@@ -178,11 +180,13 @@ async function runE2E() {
         await sleep(800);
         assert.equal(proxy.updates.length, 4);
         assert.equal(new Set(proxy.updates).size, 4);
+        assert.equal(proxy.historyRequests - beforeSend, 0, 'Stored ACKs for already echoed events refetched history');
         await checkpoint('Real Hub outbound Unicode and all three source images, zero wire echo', { outbound, outboundFrames: 4 });
 
         const before = (await device(url, id)).connectedAt;
         proxy.disconnect();
         const recoveredSocket = await device(url, id, before);
+        await until('history refresh after reconnect', () => proxy.historyRequests > beforeSend);
         await peerSend(peer, text('TCP 恢复 🧪'));
         await waitClipboard('TCP 恢复 🧪');
         await checkpoint('Real Hub reconnect after TCP disconnect', { reconnected: recoveredSocket.connectedAt > before });

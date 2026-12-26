@@ -394,6 +394,21 @@ public sealed class ClientHistoryManager
 
     public void Clear() => _entries.Clear();
 
+    // The Hub echoes a persisted update to its sender before acknowledging it.
+    // A matching live event already contains the history row, including its image.
+    public bool NeedsRefreshForAck(ClipboardAck ack, string selfDeviceId)
+    {
+        if (string.IsNullOrEmpty(ack.Id)) return false;
+        if (ack.Status != "stored" || string.IsNullOrEmpty(ack.ClientEventId)) return true;
+        for (int i = _entries.Count - 1; i >= 0; i--)
+        {
+            var evt = _entries[i].Event;
+            if (evt.Id == ack.Id && evt.SourceDeviceId == selfDeviceId && evt.ClientEventId == ack.ClientEventId)
+                return false;
+        }
+        return true;
+    }
+
     public void ReplaceAll(IReadOnlyList<ClipboardEvent> events)
     {
         long now = _now();

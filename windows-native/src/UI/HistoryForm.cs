@@ -22,8 +22,11 @@ internal sealed class HistoryForm : DpiForm
     private readonly TextLabel _title = new() { FontKind = UiFont.Title };
     private readonly TextLabel _status = new() { FontKind = UiFont.Small, ColorOf = p => p.Muted };
     private readonly CheckField _pin = new() { Chip = true, BoxSize = 14, Gap = 5, FontKind = UiFont.SmallSemibold };
-    private readonly FlatButton _clear = new(ButtonKind.Danger) { FontKind = UiFont.SmallBold };
+    private readonly FlatButton _clear = new() { FontKind = UiFont.SmallBold };
     private readonly FlatButton _refresh = new(ButtonKind.Icon, IconKind.Refresh);
+    private readonly FlatButton _more = new() { Text = "…", FontKind = UiFont.SmallBold };
+    private readonly ContextMenuStrip _actions = new() { ShowImageMargin = false };
+    private readonly ToolStripMenuItem _deleteShared = new();
     private readonly HistoryList _list = new();
     private ClientSettings _settings = new();
     private bool _rendering, _placed, _ready;
@@ -37,14 +40,25 @@ internal sealed class HistoryForm : DpiForm
         _app = app;
         Text = "Clipboard Sync";
         if (AppIcon.Load() is Icon icon) Icon = icon;
-        Controls.AddRange(new Control[] { _title, _status, _pin, _clear, _refresh, _list });
+        Controls.AddRange(new Control[] { _title, _status, _pin, _clear, _refresh, _more, _list });
         int tab = 0;
-        foreach (var control in new Control[] { _list, _pin, _clear, _refresh }) control.TabIndex = tab++;
+        foreach (var control in new Control[] { _list, _pin, _clear, _refresh, _more }) control.TabIndex = tab++;
         _status.AccessibleRole = AccessibleRole.StatusBar;
-        _clear.Click += async (_, _) =>
+        _clear.Click += (_, _) =>
         {
+            if (!Confirm("history.confirmDevice", "history.clearDevice", MessageBoxIcon.Question)) return;
+            ++_action;
+            ShowStatus(_app.ClearDeviceHistory() ? "history.localCleared" : "history.clearFailed");
+        };
+        _actions.Items.Add(_deleteShared);
+        _more.Click += (_, _) => _actions.Show(_more, new Point(_more.Width, _more.Height), ToolStripDropDownDirection.BelowLeft);
+        _deleteShared.Click += async (_, _) =>
+        {
+            if (!Confirm("history.confirmGlobal", "history.clearGlobal", MessageBoxIcon.Warning)) return;
             long action = ++_action;
-            bool cleared = await _app.ClearHistoryAsync();
+            _deleteShared.Enabled = false;
+            bool cleared = await _app.DeleteSharedHistoryAsync();
+            if (!IsDisposed) _deleteShared.Enabled = true;
             if (!IsDisposed && action == _action) ShowStatus(cleared ? "history.cleared" : "history.clearFailed");
         };
         _refresh.Click += async (_, _) =>
@@ -72,6 +86,14 @@ internal sealed class HistoryForm : DpiForm
 
     private string T(string key) => I18n.T(_settings.Language, key);
 
+    private bool Confirm(string message, string title, MessageBoxIcon icon)
+    {
+        var target = _settings;
+        return MessageBox.Show(this, T(message), T(title), MessageBoxButtons.OKCancel, icon,
+            MessageBoxDefaultButton.Button2) == DialogResult.OK && !IsDisposed &&
+            target.HubUrl == _settings.HubUrl && target.DeviceId == _settings.DeviceId;
+    }
+
     public void ShowWindow()
     {
         if (!_placed)
@@ -93,11 +115,14 @@ internal sealed class HistoryForm : DpiForm
         {
             _title.Text = T("app.mainWindow");
             _pin.Text = T("settings.alwaysOnTop");
-            _clear.Text = T("history.clearGlobal");
+            _clear.Text = T("history.clear");
+            _clear.Enabled = events.Count > 0;
+            _deleteShared.Text = T("history.clearGlobal");
             _list.EmptyText = T("history.none");
             _list.AccessibleName = T("history.section");
             _tips.SetToolTip(_refresh, _refresh.AccessibleName = T("action.refresh"));
-            _tips.SetToolTip(_clear, T("history.clearGlobal"));
+            _tips.SetToolTip(_clear, _clear.AccessibleName = T("history.clearDevice"));
+            _tips.SetToolTip(_more, _more.AccessibleName = T("history.more"));
             TopMost = settings.HistoryAlwaysOnTop;
             _pin.Checked = settings.HistoryAlwaysOnTop;
             if (_renderedRevision != revision || _renderedLanguage != settings.Language)
@@ -144,7 +169,8 @@ internal sealed class HistoryForm : DpiForm
         int topH = Math.Max(Px(30), titleH + Px(3) + statusH);
 
         int iconW = Px(32), iconH = Px(28), chipH = Px(30), gap = Px(8);
-        Place(_refresh, width - pad - iconW, pad + (topH - iconH) / 2, iconW, iconH);
+        Place(_more, width - pad - iconW, pad + (topH - iconH) / 2, iconW, iconH);
+        Place(_refresh, _more.Left - gap - iconW, pad + (topH - iconH) / 2, iconW, iconH);
         int clearW = _clear.PreferredWidth(12);
         Place(_clear, _refresh.Left - gap - clearW, pad + (topH - chipH) / 2, clearW, chipH);
         int pinW = _pin.PreferredWidth();
@@ -160,7 +186,7 @@ internal sealed class HistoryForm : DpiForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _tips.Dispose();
+        if (disposing) { _tips.Dispose(); _actions.Dispose(); }
         base.Dispose(disposing);
     }
 }

@@ -692,17 +692,19 @@ public sealed class HubClient : IHubClient
         return devices;
     }
 
-    public async Task<IReadOnlyList<ClipboardEvent>> FetchHistoryAsync(int limit = 30)
+    public Task<IReadOnlyList<ClipboardEvent>> FetchHistoryAsync(int limit = 30) =>
+        FetchHistoryWindowAsync(limit, null);
+
+    private async Task<IReadOnlyList<ClipboardEvent>> FetchHistoryWindowAsync(int limit, string? eventId)
     {
         var settings = _settingsProvider();
-        var url = HubEndpoints.BuildUrl(
-            settings.HubUrl,
-            "/v1/history",
-            new[]
-            {
-                ("limit", limit.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                ("deviceId", settings.DeviceId)
-            });
+        var query = new List<(string, string)>
+        {
+            ("limit", limit.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("deviceId", settings.DeviceId)
+        };
+        if (eventId != null) query.Add(("eventId", eventId));
+        var url = HubEndpoints.BuildUrl(settings.HubUrl, "/v1/history", query);
         var body = await RequestJsonAsync(url, "GET", settings.Token).ConfigureAwait(false);
         var events = new List<ClipboardEvent>();
         var arr = body.GetArrayOrNull("events");
@@ -726,7 +728,8 @@ public sealed class HubClient : IHubClient
         {
             return null;
         }
-        var events = await FetchHistoryAsync(searchLimit).ConfigureAwait(false);
+        // Earlier Hubs ignore eventId and return the complete visible window.
+        var events = await FetchHistoryWindowAsync(searchLimit, eventId).ConfigureAwait(false);
         for (int i = events.Count - 1; i >= 0; i--)
         {
             if (events[i].Id == eventId)

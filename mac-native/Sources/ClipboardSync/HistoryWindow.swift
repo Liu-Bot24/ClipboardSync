@@ -69,7 +69,8 @@ final class HistoryWindowController: NSObject, NSWindowDelegate {
 @MainActor
 struct HistoryView: View {
     @ObservedObject var model: AppModel
-    @State private var confirmingClear = false
+    private enum ClearScope { case device, shared }
+    @State private var confirmation: ClearScope?
 
     private func t(_ key: String, _ params: [String: String] = [:]) -> String { model.t(key, params) }
 
@@ -85,12 +86,26 @@ struct HistoryView: View {
                 Spacer()
                 Toggle(t("settings.alwaysOnTop"), isOn: $model.historyAlwaysOnTopEnabled)
                     .toggleStyle(.checkbox)
-                Button(confirmingClear ? t("history.confirmClear") : t("history.clearGlobal")) { clearTapped() }
-                    .foregroundColor(.red)
+                Button(t("history.clear")) { confirmation = .device }
+                    .help(t("history.clearDevice"))
+                    .disabled(model.history.isEmpty || model.deletingSharedHistory)
                 Button { model.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .help(t("action.refresh"))
+                Menu {
+                    Button(t("history.clearGlobal"), role: .destructive) { confirmation = .shared }
+                } label: { Image(systemName: "ellipsis") }
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .accessibilityLabel(t("history.more"))
+                    .help(t("history.more"))
+                    .disabled(model.deletingSharedHistory)
             }
             .padding(12)
+            .disabled(confirmation != nil)
+            if let confirmation {
+                Divider()
+                confirmationBar(confirmation)
+            }
             Divider()
             if model.history.isEmpty {
                 Spacer()
@@ -117,19 +132,29 @@ struct HistoryView: View {
             }
         }
         .frame(minWidth: 360, minHeight: 320)
+        .onChange(of: model.settings.hubUrl) { _ in confirmation = nil }
+        .onChange(of: model.settings.deviceId) { _ in confirmation = nil }
     }
 
-    private func clearTapped() {
-        guard confirmingClear else {
-            confirmingClear = true
-            Task {
-                try? await Task.sleep(nanoseconds: 3_000_000_000)
-                confirmingClear = false
+    // Keep confirmation in the non-activating panel so the paste target keeps focus.
+    private func confirmationBar(_ scope: ClearScope) -> some View {
+        let shared = scope == .shared
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(t(shared ? "history.confirmGlobal" : "history.confirmDevice"))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(t("action.cancel")) { confirmation = nil }
+                Button(t(shared ? "history.deleteShared" : "history.clearDevice"), role: .destructive) {
+                    confirmation = nil
+                    if shared { model.clearGlobalHistory() }
+                    else { model.clearDeviceHistory() }
+                }
+                .foregroundColor(.red)
+                .disabled(!shared && model.history.isEmpty)
             }
-            return
         }
-        confirmingClear = false
-        model.clearGlobalHistory()
+        .padding(12)
     }
 }
 

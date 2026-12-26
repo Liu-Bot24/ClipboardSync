@@ -253,7 +253,9 @@ export async function createClipboardHubServer(config) {
       const limit = url.searchParams.get('limit') || config.historyDisplayLimit;
       const allows = receiverFilterForDevice(deviceId);
       const events = store.recentWhere(limit, (event) => shouldSeeHistoryEvent(deviceId, event, allows));
-      sendJson(response, 200, { events });
+      // Apply the ID inside the already-authorized, size-limited window.
+      const id = url.searchParams.get('eventId');
+      sendJson(response, 200, { events: id === null ? events : events.filter(event => event.id === id) });
       return;
     }
 

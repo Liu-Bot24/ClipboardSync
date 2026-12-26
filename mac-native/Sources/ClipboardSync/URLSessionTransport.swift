@@ -43,7 +43,7 @@ final class URLSessionTransport: NSObject, HubTransport, URLSessionWebSocketDele
         // The handshake deadline is enforced by HubSession; idle sockets are kept alive by
         // 30 s pings, so the per-request idle timeout must not cut a quiet connection.
         configuration.timeoutIntervalForRequest = 300
-        configuration.timeoutIntervalForResource = 7 * 24 * 3600
+        configuration.timeoutIntervalForResource = HubSession.Timing.resourceTimeout
         let session = URLSession(configuration: configuration, delegate: self, delegateQueue: .main)
         let task = session.webSocketTask(with: request)
         task.maximumMessageSize = URLSessionTransportFactory.maxMessageBytes

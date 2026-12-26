@@ -135,19 +135,28 @@ export async function openPeer(hub, id) {
 
 // The forwarding socket is E2E-only. It observes WebSocket frame types and the
 // client's application messages before the real Hub can suppress duplicates.
-function frames(onFrame) {
+function frames(onFrame, onRequest) {
   let data = Buffer.alloc(0);
   let active = true;
   let handshaken = false;
   return chunk => {
     if (!active) return;
     data = Buffer.concat([data, chunk]);
-    if (!handshaken) {
+    while (!handshaken) {
       const end = data.indexOf('\r\n\r\n');
       if (end < 0) return;
       const headers = data.subarray(0, end).toString('ascii');
-      active = /(?:^|\r\n)upgrade:\s*websocket(?:\r\n|$)/i.test(headers);
       data = data.subarray(end + 4);
+      if (!/(?:^|\r\n)upgrade:\s*websocket(?:\r\n|$)/i.test(headers)) {
+        // Client REST calls here use bodyless GET / DELETE, including on reused sockets.
+        if (onRequest && /^(GET|DELETE) /.test(headers)) {
+          onRequest(headers.split(' ', 2)[1]);
+          continue;
+        }
+        active = false;
+        data = Buffer.alloc(0);
+        return;
+      }
       handshaken = true;
     }
     while (active && data.length >= 2) {
@@ -178,6 +187,7 @@ export async function wireTap(port) {
   const sockets = new Set();
   const closeCodes = [];
   const updates = [];
+  let historyRequests = 0;
   const forwarding = await localServer(client => {
     const server = createConnection({ host: '127.0.0.1', port });
     sockets.add(client);
@@ -195,6 +205,8 @@ export async function wireTap(port) {
       const message = JSON.parse(Buffer.concat(fragments).toString('utf8'));
       fragments.length = 0;
       if (message.type === 'clipboard.update') updates.push(message.clientEventId);
+    }, path => {
+      if (path.startsWith('/v1/history?')) historyRequests++;
     }));
     server.on('data', frames((opcode, _, body) => {
       if (opcode === 8 && body.length >= 2) closeCodes.push(body.readUInt16BE(0));
@@ -202,5 +214,6 @@ export async function wireTap(port) {
   });
   const disconnect = () => { for (const socket of sockets) socket.destroy(); };
   return { url: 'http://127.0.0.1:' + forwarding.address().port, updates, closeCodes, disconnect,
+    get historyRequests() { return historyRequests; },
     close() { disconnect(); return new Promise(resolve => forwarding.close(resolve)); } };
 }

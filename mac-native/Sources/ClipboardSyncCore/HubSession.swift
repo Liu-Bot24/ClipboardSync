@@ -175,6 +175,10 @@ public struct HubConnectionSettings: Equatable {
 /// policy, so no event filtered by an older policy is mistaken for a live state.
 public final class HubSession {
     public struct Timing {
+        // URLSession's total resource timeout also applies to healthy WebSockets.
+        // Retire them while a graceful close is still possible on macOS 26.
+        public static let resourceTimeout: TimeInterval = 7 * 24 * 3600
+        public var renewAfter: TimeInterval = resourceTimeout - 24 * 3600
         public var reconnectBase: TimeInterval = 2
         public var reconnectMax: TimeInterval = 30
         public var duplicateRetry: TimeInterval = 30
@@ -217,6 +221,7 @@ public final class HubSession {
     private var connectedDeviceId = ""
     private var reconnectTimer: Cancellable?
     private var heartbeatTimer: Cancellable?
+    private var renewalTimer: Cancellable?
     private var handshakeTimer: Cancellable?
     private var policyTimer: Cancellable?
     public private(set) var reconnectAttempts = 0
@@ -276,6 +281,8 @@ public final class HubSession {
         policyRevisionSupported = nil
         heartbeatTimer?.cancel()
         heartbeatTimer = nil
+        renewalTimer?.cancel()
+        renewalTimer = nil
         handshakeTimer?.cancel()
         handshakeTimer = nil
         generation += 1
@@ -349,6 +356,10 @@ public final class HubSession {
         handshakeTimer?.cancel()
         handshakeTimer = nil
         scheduleHeartbeat(connectionGeneration)
+        renewalTimer = scheduler.schedule(after: timing.renewAfter) { [weak self] in
+            guard let self, self.isCurrent(connectionGeneration) else { return }
+            self.reconnectNow()
+        }
         sendReceiverPolicy()
     }
 

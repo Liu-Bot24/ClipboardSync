@@ -493,6 +493,34 @@ test('GET /v1/history filters targeted events for the requesting device', async 
   });
 });
 
+test('history ID lookup cannot expand the visible history window or bypass routing', async () => {
+  await withLanServer(async (base, wsBase) => {
+    const sender = await openLanSocket(wsBase, 'pc');
+    try {
+      const send = async (content, targetDeviceIds) => {
+        const stored = nextMessageOfType(sender, 'clipboard.update');
+        sender.send(JSON.stringify({ type: 'clipboard.update', contentType: 'text/plain', encoding: 'utf8',
+          content, targetDeviceIds }));
+        return (await stored).id;
+      };
+      const first = await send('first');
+      const privateId = await send('private', ['other']);
+      const last = await send('last');
+      async function read(id, limit = 3) {
+        const response = await fetch(`${base}/v1/history?deviceId=reader&limit=${limit}&eventId=${id}`);
+        return (await response.json()).events.map(event => event.id);
+      }
+      assert.deepEqual(await read(first), [first]);
+      assert.deepEqual(await read(first, 1), []);
+      assert.deepEqual(await read(privateId), []);
+      assert.deepEqual(await read('missing'), []);
+      assert.deepEqual(await read(last), [last]);
+    } finally {
+      sender.close();
+    }
+  });
+});
+
 test('DELETE /v1/history clears stored history and notifies connected clients', async () => {
   await withServer(async (httpBaseUrl, wsBaseUrl) => {
     const sender = await openSocket(wsBaseUrl, 'main-pc');

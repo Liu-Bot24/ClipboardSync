@@ -96,8 +96,11 @@ internal sealed class AppController : ApplicationContext
         _hub.OnDevices += devices => _ = OnDevicesAsync(devices);
         _hub.OnConfig += config => _ = OnConfigAsync(config);
         _hub.OnClipboard += OnClipboard;
-        _hub.OnAck += ack => { if (!string.IsNullOrEmpty(ack.Id)) _ = RefreshHistoryAsync(); };
-        _hub.OnHistoryCleared += ClearLocalHistory;
+        _hub.OnAck += ack =>
+        {
+            if (_history.NeedsRefreshForAck(ack, _config.Get().DeviceId)) _ = RefreshHistoryAsync();
+        };
+        _hub.OnHistoryCleared += ResetHistoryCache;
 
         _foreground.Start();
         _sampleTimer = _scheduler.SchedulePeriodic(1_000, () => _ = CapturePasteTargetAsync());
@@ -195,7 +198,7 @@ internal sealed class AppController : ApplicationContext
     private void ResetConnectionState()
     {
         _devices = Array.Empty<Device>();
-        ClearLocalHistory();
+        ResetHistoryCache();
     }
 
     private void OnHubStatus(ClientStatus status)
@@ -246,7 +249,21 @@ internal sealed class AppController : ApplicationContext
         Broadcast();
     }
 
-    private void ClearLocalHistory()
+    private LocalHistory LocalList => new(System.IO.Path.GetDirectoryName(_config.FilePath)!, _config.Get());
+
+    public bool ClearDeviceHistory()
+    {
+        if (_closing) return false;
+        var settings = _config.Get();
+        var last = ClipboardPolicy.FilterVisibleHistory(_history.RawEvents, settings, 1).FirstOrDefault();
+        if (last == null) return true;
+        try { LocalList.ClearThrough(last); }
+        catch (Exception) { return false; }
+        ResetHistoryCache();
+        return true;
+    }
+
+    private void ResetHistoryCache()
     {
         _refresh.Invalidate();
         _historyScope++;
@@ -260,7 +277,12 @@ internal sealed class AppController : ApplicationContext
         if (_closing) return Task.FromResult(false);
         return _refresh.RefreshAsync(() => _hub.FetchHistoryAsync(_config.Get().HistoryDisplayLimit), events =>
         {
-            _history.ReplaceAll(events);
+            try { _history.ReplaceAll(LocalList.Visible(events)); }
+            catch (Exception)
+            {
+                _status.Set(new ClientStatus("config-error", T("history.markerFailed")));
+                return;
+            }
             if (events.Count != 0) _memory.NotifyPayloadProcessed(events.Max(evt => evt.ByteLength ?? evt.Content?.Length ?? 0));
             HistoryChanged();
         }, retryOnStale: true);
@@ -274,7 +296,7 @@ internal sealed class AppController : ApplicationContext
         await RefreshHistoryAsync();
     }
 
-    public async Task<bool> ClearHistoryAsync()
+    public async Task<bool> DeleteSharedHistoryAsync()
     {
         if (_closing) return false;
         _refresh.Invalidate();
@@ -284,7 +306,7 @@ internal sealed class AppController : ApplicationContext
         {
             await _hub.ClearHistoryAsync();
             if (_closing) return false;
-            if (revision == _refresh.Revision) ClearLocalHistory();
+            if (revision == _refresh.Revision) ResetHistoryCache();
             else if (scope == _historyScope) await RefreshHistoryAsync();
             return true;
         }

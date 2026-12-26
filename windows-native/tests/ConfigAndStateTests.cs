@@ -16,6 +16,32 @@ public static class ConfigAndStateTests
 
     public static void Register(TestRegistry r)
     {
+        r.AddNative("LocalHistory", "clear persists for one device and Hub, preserves same-ms and post-retention arrivals", () =>
+        {
+            using var sandbox = new TempSandboxDir();
+            var settings = new ClientSettings { DeviceId = "pc", HubUrl = "https://example.test" };
+            var old = new ClipboardEvent(Id: "a", CreatedAt: "2026-01-01T00:00:00.000Z", Content: "fixture");
+            var last = old with { Id = "b", CreatedAt = "2026-01-01T00:00:00.001Z" };
+            var sameTime = last with { Id = "c" };
+            var next = old with { Id = "d", CreatedAt = "2026-01-01T00:00:00.002Z" };
+            var rows = new[] { old, last, sameTime, next };
+            var list = new LocalHistory(sandbox.Path, settings);
+            AssertEx.SequenceEqual(rows, list.Visible(rows));
+            list.ClearThrough(last);
+            var reopened = new LocalHistory(sandbox.Path, settings);
+            AssertEx.SequenceEqual(new[] { sameTime, next }, reopened.Visible(rows));
+            AssertEx.SequenceEqual(new[] { next }, reopened.Visible(new[] { old, next }));
+            AssertEx.Equal(0, reopened.Visible(new[] { old, last }).Count);
+            AssertEx.Equal(0, reopened.Visible(new[] { old }).Count);
+            AssertEx.Equal(4, new LocalHistory(sandbox.Path, settings with { DeviceId = "other" }).Visible(rows).Count);
+            AssertEx.Equal(4, new LocalHistory(sandbox.Path, settings with { HubUrl = "https://other.test" }).Visible(rows).Count);
+            reopened.ClearThrough(next);
+            AssertEx.Equal(0, list.Visible(rows).Count);
+            var saved = Directory.GetFiles(sandbox.Path);
+            AssertEx.Equal(1, saved.Length);
+            AssertEx.False(File.ReadAllText(saved[0]).Contains("fixture"));
+        });
+
         // =====================================================================
         // Ported from tests/client-config-store.test.js (11 / 12; #11 POSIX -> NTFS ACL)
         // =====================================================================
@@ -615,6 +641,23 @@ public static class ConfigAndStateTests
                 }
                 AssertEx.Equal(steps, reads, "every synchronous sample reads its own source, trial " + trial);
             }
+        });
+
+        r.AddNative("ClientHistoryManager", "skip only a stored ACK already present as our own update", () =>
+        {
+            var mgr = new ClientHistoryManager();
+            var ack = new ClipboardAck("operation", "stored-id", "stored");
+            AssertEx.True(mgr.NeedsRefreshForAck(ack, "pc"));
+            mgr.AddLiveEvent(new ClipboardEvent(Id: ack.Id, SourceDeviceId: "pc", ClientEventId: "operation",
+                Content: "echo"), new ClientSettings { DeviceId = "pc" }, 150);
+            AssertEx.False(mgr.NeedsRefreshForAck(ack, "pc"));
+            AssertEx.True(mgr.NeedsRefreshForAck(ack, "peer"));
+            AssertEx.True(mgr.NeedsRefreshForAck(ack with { ClientEventId = "other" }, "pc"));
+            AssertEx.True(mgr.NeedsRefreshForAck(ack with { Id = "missing" }, "pc"));
+            AssertEx.True(mgr.NeedsRefreshForAck(ack with { Status = null }, "pc"));
+            AssertEx.False(mgr.NeedsRefreshForAck(new ClipboardAck(Status: "duplicate"), "pc"));
+            mgr.Clear();
+            AssertEx.True(mgr.NeedsRefreshForAck(ack, "pc"));
         });
 
         r.AddNative("ClientHistoryManager", "property: history refreshes never postpone large-image eviction past its delay", () =>

@@ -41,6 +41,10 @@ final class AppModel: NSObject, ObservableObject {
     /// Hub history (oldest first), already filtered by the receive rules.
     private var rawHistory: [ClipboardEvent] = []
     private var historyRevision = 0
+    private var localHistory: LocalHistory {
+        LocalHistory(hubURL: settings.hubUrl, deviceID: settings.deviceId)
+    }
+    @Published private(set) var deletingSharedHistory = false
     /// Bumped whenever the connection changes; late HTTP results from an older one are dropped.
     private var connectionEpoch = 0
     private var startupError: String?
@@ -308,7 +312,7 @@ final class AppModel: NSObject, ObservableObject {
                     if retryOnStale { refreshHistory(retryOnStale: false) }
                     return
                 }
-                rawHistory = events
+                rawHistory = localHistory.visible(events, newestFirst: false, id: \.id, createdAt: \.createdAt)
                 publishHistory()
             } catch {
                 reportHubError(error, epoch: epoch)
@@ -316,15 +320,35 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
+    func clearDeviceHistory() {
+        guard let first = history.first, let id = first.id, let date = first.createdAt else {
+            show(t("history.clearFailed"), error: true)
+            return
+        }
+        localHistory.clear(through: id, createdAt: date)
+        handleHistoryCleared()
+        show(t("history.localCleared"))
+    }
+
     func clearGlobalHistory() {
+        guard !deletingSharedHistory else { return }
+        deletingSharedHistory = true
+        let epoch = connectionEpoch
+        let revision = historyRevision
         let hubUrl = settings.hubUrl
+        let api = api
         let token = token
         Task {
+            defer { deletingSharedHistory = false }
             do {
                 try await api.clearHistory(hubUrl: hubUrl, token: token)
-                handleHistoryCleared()
+                guard epoch == connectionEpoch else { return }
+                // The clear broadcast and subsequent new events may beat the HTTP response.
+                if revision == historyRevision { handleHistoryCleared() }
+                else { refreshHistory() }
                 show(t("history.cleared"))
             } catch {
+                guard epoch == connectionEpoch else { return }
                 show("\(t("history.clearFailed")) · \(error.localizedDescription)", error: true)
             }
         }

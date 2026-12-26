@@ -192,6 +192,13 @@ public static class LoopbackAndClipboardIntegrationTests
 
                     var clearedNotify = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
                     receiver.OnHistoryCleared += () => clearedNotify.TrySetResult(true);
+                    // Clearing the receiver's list must not delete shared history or notify other devices.
+                    using var local = new TempSandboxDir();
+                    new LocalHistory(local.Path, receiverSettings).ClearThrough(receivedEvt);
+                    var reopened = new LocalHistory(local.Path, receiverSettings);
+                    AssertEx.Equal(0, reopened.Visible(await receiver.FetchHistoryAsync()).Count);
+                    AssertEx.Equal(1, (await sender.FetchHistoryAsync()).Count);
+                    AssertEx.False(clearedNotify.Task.IsCompleted);
                     int clearedCount = await sender.ClearHistoryAsync();
                     AssertEx.Equal(1, clearedCount);
                     await WaitWithTimeoutAsync(clearedNotify.Task, 3_000, "hub.history-cleared broadcast missing.");
