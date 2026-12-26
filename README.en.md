@@ -206,6 +206,6 @@ In each client, open `Connection` and enter the Hub address:
 http://<Hub IP>:8787
 ```
 
-Legacy desktops can keep their existing configuration. The 0.4.0 native apps have no shared token field. Use paired mode to add a new device.
+The `Token (optional)` field in the legacy Electron client accepts a shared Hub token. Existing devices can keep their settings. The 0.4.0 native apps use device pairing without manual token entry.
 
 After saving, the client status should show `Connected`, and the shared clipboard is ready to use between connected devices.
