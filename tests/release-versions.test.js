@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { checkReleaseVersion } from '../scripts/check-release-version.mjs';
 
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const json = path => JSON.parse(read(path));
@@ -29,4 +30,15 @@ test('Hub, desktop apps and mobile apps use the same public version', () => {
   const versions = Array.from(ios.matchAll(/\bMARKETING_VERSION\s*=\s*([^;\s]+)\s*;/g), m => m[1]);
   assert.ok(versions.length >= 2, 'Expected both iOS app and share extension version settings');
   for (const n of versions) assert.equal(n, version, 'iOS');
+});
+
+test('a new release needs a matching tag newer than every published stable version', () => {
+  const tags = ['v0.4.0', 'android-v0.4.0', 'v0.3.0', 'v0.5.0-rc.1'];
+  assert.equal(checkReleaseVersion('0.4.1', tags, 'v0.4.1'), 'v0.4.0');
+  assert.equal(checkReleaseVersion('0.5.0', tags), 'v0.4.0');
+  assert.throws(() => checkReleaseVersion('0.4.0', tags), /newer/);
+  assert.throws(() => checkReleaseVersion('0.3.9', tags), /newer/);
+  assert.throws(() => checkReleaseVersion('0.4.9', [...tags, 'v0.4.10']), /newer/);
+  assert.throws(() => checkReleaseVersion('0.4.1', tags, 'v0.4.0'), /match/);
+  assert.throws(() => checkReleaseVersion('0.4.1', ['android-v0.4.0']), /No stable/);
 });

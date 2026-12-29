@@ -1,10 +1,10 @@
 # ClipboardSync 原生 macOS 客户端
 
-0.4.0 支持设备配对。在菜单栏打开「收发设置 → 连接 → 配对设备」，可添加手机、批准新电脑或撤销已配对设备。新电脑通过可信电脑导出的配对文件加入。
+0.4.1 支持设备配对。在菜单栏打开「收发设置 → 连接 → 配对设备」，可添加手机、批准新电脑或撤销已配对设备。新电脑通过可信电脑导出的配对文件加入。
 
-菜单栏客户端使用 Swift（AppKit + SwiftUI）。配对需要启用设备认证的 0.4.0 Hub。旧版桌面模式仍可连接原有局域网 Hub，旧 Electron 客户端不能加入配对模式。
+菜单栏客户端使用 Swift（AppKit + SwiftUI）。配对需要启用设备认证的 0.4.0 或更新版 Hub。旧版桌面模式仍可连接原有局域网 Hub，旧 Electron 客户端不能加入配对模式。
 
-[下载 0.4.0 Mac 版](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.0/ClipboardSync-mac-arm64.dmg) · 适用于搭载 Apple Silicon 的 Mac，要求 macOS 13 或更高版本。
+[下载 0.4.1 Mac 版](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.1/ClipboardSync-mac-arm64.dmg) · 适用于搭载 Apple Silicon 的 Mac，要求 macOS 13 或更高版本。
 
 ## 要求
 

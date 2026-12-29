@@ -1,11 +1,12 @@
 {
   "name": "clipboard-hub",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "type": "module",
   "description": "Self-hosted shared clipboard hub for Mac and Windows clients.",
   "main": "src/client/electron-main.js",
   "scripts": {
+    "release:check": "node --test tests/release-versions.test.js && node scripts/check-release-version.mjs",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "client": "electron .",
     "icons": "swift scripts/make-icons.swift && iconutil -c icns assets/ClipboardSync.iconset -o assets/ClipboardSync.icns && node scripts/png-to-ico.mjs assets/app-icon.png assets/ClipboardSync.ico",

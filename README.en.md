@@ -8,7 +8,7 @@
 
 ClipboardSync is a self-hosted LAN clipboard sharing tool. Run the Hub on a NAS, server, or always-on computer, then sync text, links, code snippets, images, and screenshots between macOS and Windows clients.
 
-**[Download 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.0)** · Windows, macOS and the Hub support phone pairing. Install the Android APK or build and sign the iOS app from source. Send text and images from your phone or fetch the latest item from a computer.
+**[Download 0.4.1](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.1)** · Windows, macOS and the Hub support phone pairing. Install the Android APK or build and sign the iOS app from source. Send text and images from your phone or fetch the latest item from a computer.
 
 ## Features
 
@@ -46,7 +46,7 @@ In legacy desktop mode, device IDs and a shared token provide routing among trus
 
 ## Deploy the Hub
 
-Phone pairing requires a 0.4.0 Hub in paired mode. This uses HTTPS and device signatures on ports 8787 for desktops and 8788 for phones by default. The base Compose file below starts only the legacy desktop mode. Keep existing data, certificates and pairing settings when updating a paired Hub.
+Phone pairing requires a Hub running 0.4.0 or later in paired mode. This uses HTTPS and device signatures on ports 8787 for desktops and 8788 for phones by default. The base Compose file below starts only the legacy desktop mode. Keep existing data, certificates and pairing settings when updating a paired Hub.
 
 The Hub is the relay service used by all clients. Prepare the project source on a device that can run Docker, then enter the project directory.
 
@@ -141,9 +141,9 @@ Download clients from GitHub Releases:
 - macOS: [ClipboardSync-mac-arm64.dmg](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-mac-arm64.dmg)
 - Windows installer: [ClipboardSync-windows-x64-setup.exe](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64-setup.exe)
 - Windows portable: [ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
-- [Android APK](https://github.com/Liu-Bot24/ClipboardSync/releases/download/android-v0.4.0/ClipboardSync-Android-0.4.0.apk) · Android 8.0 or later. Read the [signing notes](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/android-v0.4.0) before replacing a debug build.
+- [Android APK](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.1/ClipboardSync-Android-0.4.1.apk) · Android 8.0 or later. Read the [signing notes](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.1) before replacing a debug build.
 - [iOS source](ios-native/) · Sign the app with your own Apple developer account.
-- [Hub 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.0/ClipboardSync-hub-0.4.0.zip) · For Linux, NAS and other Docker hosts.
+- [Hub 0.4.1](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.1/ClipboardSync-hub-0.4.1.zip) · For Linux, NAS and other Docker hosts.
 
 Both desktop clients are native apps, written in Swift on macOS and C# on Windows. They use far less memory and disk space than the Electron clients of 0.2.0 and earlier.
 
@@ -206,6 +206,6 @@ In each client, open `Connection` and enter the Hub address:
 http://<Hub IP>:8787
 ```
 
-The `Token (optional)` field in the legacy Electron client accepts a shared Hub token. Existing devices can keep their settings. The 0.4.0 native apps use device pairing without manual token entry.
+The `Token (optional)` field in the legacy Electron client accepts a shared Hub token. Existing devices can keep their settings. The 0.4.1 native apps use device pairing without manual token entry.
 
 After saving, the client status should show `Connected`, and the shared clipboard is ready to use between connected devices.

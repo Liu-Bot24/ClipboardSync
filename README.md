@@ -8,7 +8,7 @@
 
 ClipboardSync 是一个自托管的局域网剪贴板共享工具。你可以把 Hub 部署在 NAS、服务器或常开的电脑上，再在 macOS 和 Windows 客户端之间同步文本、链接、代码片段、图片和截图。
 
-**[下载 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.0)** · Windows、macOS 和 Hub 支持手机配对。Android 可直接安装 APK，iOS 提供源码，需自行签名。手机可按需发送文字和图片，也可点「取回最新」复制电脑最近同步的内容。
+**[下载 0.4.1](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.1)** · Windows、macOS 和 Hub 支持手机配对。Android 可直接安装 APK，iOS 提供源码，需自行签名。手机可按需发送文字和图片，也可点「取回最新」复制电脑最近同步的内容。
 
 ## 功能
 
@@ -46,7 +46,7 @@ ClipboardSync 是一个自托管的局域网剪贴板共享工具。你可以把
 
 ## 部署 Hub
 
-手机配对需要启用 0.4.0 Hub 的配对模式，使用 HTTPS 和设备签名。桌面端和手机默认分别连接 8787 和 8788 端口。只使用下方的基础 Compose 文件会启动兼容旧版的桌面模式。已配对的 Hub 升级时，请保留原数据目录、证书和配对配置。
+手机配对需要在 0.4.0 或更新版 Hub 上启用配对模式，使用 HTTPS 和设备签名。桌面端和手机默认分别连接 8787 和 8788 端口。只使用下方的基础 Compose 文件会启动兼容旧版的桌面模式。已配对的 Hub 升级时，请保留原数据目录、证书和配对配置。
 
 Hub 是所有客户端连接的中转服务。先在能够运行 Docker 的设备上准备项目源码，然后进入项目目录。
 
@@ -141,9 +141,9 @@ docker run -d \
 - macOS：[ClipboardSync-mac-arm64.dmg](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-mac-arm64.dmg)
 - Windows 安装版：[ClipboardSync-windows-x64-setup.exe](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64-setup.exe)
 - Windows 绿色版：[ClipboardSync-windows-x64.zip](https://github.com/Liu-Bot24/ClipboardSync/releases/latest/download/ClipboardSync-windows-x64.zip)
-- [Android APK](https://github.com/Liu-Bot24/ClipboardSync/releases/download/android-v0.4.0/ClipboardSync-Android-0.4.0.apk) · Android 8.0 或更高版本。调试版用户请先查看[换签说明](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/android-v0.4.0)。
+- [Android APK](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.1/ClipboardSync-Android-0.4.1.apk) · Android 8.0 或更高版本。调试版用户请先查看[换签说明](https://github.com/Liu-Bot24/ClipboardSync/releases/tag/v0.4.1)。
 - [iOS 源码](ios-native/) · 使用自己的 Apple 开发者账号签名。
-- [Hub 0.4.0](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.0/ClipboardSync-hub-0.4.0.zip) · 适用于 Linux、NAS 和其他支持 Docker 的主机。
+- [Hub 0.4.1](https://github.com/Liu-Bot24/ClipboardSync/releases/download/v0.4.1/ClipboardSync-hub-0.4.1.zip) · 适用于 Linux、NAS 和其他支持 Docker 的主机。
 
 两个桌面平台的客户端都是原生应用：macOS 版用 Swift 编写，Windows 版用 C# 编写，占用的内存和磁盘都比 0.2.0 及更早的 Electron 版少得多。
 
@@ -206,6 +206,6 @@ docker run -d \
 http://<Hub IP>:8787
 ```
 
-旧版 Electron 客户端的 `令牌（可选）` 字段用于填写旧 Hub 的共享令牌。已有设备可以沿用原配置。0.4.0 原生客户端通过设备配对加入，无需输入令牌。
+旧版 Electron 客户端的 `令牌（可选）` 字段用于填写旧 Hub 的共享令牌。已有设备可以沿用原配置。0.4.1 原生客户端通过设备配对加入，无需输入令牌。
 
 保存后，客户端状态显示为 `已连接`，就可以在已连接设备之间使用共享剪贴板。
