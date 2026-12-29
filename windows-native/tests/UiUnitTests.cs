@@ -93,6 +93,16 @@ internal static class UiUnitTests
             AssertEx.Equal(new Point(-2552, 108), PopupLayout.Position(wide, new Size(6000, 3000), 8));
         });
 
+        r.AddNative("Windows UI", "A transient tray blur allows time to reach the popup without delaying outside clicks", () =>
+        {
+            AssertEx.False(PopupLayout.ShouldDismiss(0, hovering: false, mouseDown: false));
+            AssertEx.False(PopupLayout.ShouldDismiss(2_999, hovering: false, mouseDown: false));
+            AssertEx.True(PopupLayout.ShouldDismiss(3_000, hovering: false, mouseDown: false));
+            AssertEx.False(PopupLayout.ShouldDismiss(15_000, hovering: true, mouseDown: false));
+            AssertEx.False(PopupLayout.ShouldDismiss(100, hovering: true, mouseDown: true));
+            AssertEx.True(PopupLayout.ShouldDismiss(100, hovering: false, mouseDown: true));
+        });
+
         r.AddNative("Windows UI", "Hidden windows expire after two minutes and cancel on show or disposal", () =>
         {
             var scheduler = new ManualTimerScheduler();

@@ -490,6 +490,8 @@ internal sealed class AppController : ApplicationContext
             };
         }
         Broadcast();
+        // Explicit navigation should not wait for the popup's focus-loss delay.
+        _settingsForm?.Hide();
         _historyForm.ShowWindow();
         _ = RefreshHistoryAsync();
     }

@@ -263,6 +263,19 @@ internal abstract class DpiForm : Form
     protected static void Place(Control control, int x, int y, int w, int h) =>
         control.SetBounds(x, y, Math.Max(0, w), Math.Max(0, h));
 
+    protected void ShowAndActivate()
+    {
+        if (!Visible) Show();
+        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
+
+        // STARTF_USESHOWWINDOW/SW_HIDE can override a process's first Show even
+        // though WinForms already set Visible. Check the HWND on explicit opens.
+        const int GwlStyle = -16, WsVisible = 0x10000000, SwShow = 5;
+        if (Visible && IsHandleCreated && (GetWindowLongW(Handle, GwlStyle) & WsVisible) == 0)
+            ShowNativeWindow(Handle, SwShow);
+        Activate();
+    }
+
     protected void PutOnScreen(Screen screen, Size logicalSize, bool popup)
     {
         UpdateDpi(DpiForScreen(screen));
@@ -432,6 +445,8 @@ internal abstract class DpiForm : Form
     private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromPoint(Point point, int flags);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern int GetWindowLongW(IntPtr hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "ShowWindow")] private static extern bool ShowNativeWindow(IntPtr hwnd, int command);
     [DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out int x, out int y);
     [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
 }

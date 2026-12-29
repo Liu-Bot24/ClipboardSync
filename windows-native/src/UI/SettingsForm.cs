@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Linq;
 using System.Threading.Tasks;
@@ -38,7 +39,9 @@ internal sealed class SettingsForm : DpiForm
     private IReadOnlyList<SourceSuggestion>? _sources;
     private DeviceRow[] _rows = Array.Empty<DeviceRow>();
     private string _language = "";
-    private bool _rendering, _arranging, _ready, _hasActivated;
+    private readonly Stopwatch _sinceOpen = new();
+    private readonly Timer _dismissCheck = new() { Interval = 200 };
+    private bool _rendering, _arranging, _ready, _opening;
     private string? _saveError;
 
     public SettingsForm(AppController app)
@@ -88,8 +91,10 @@ internal sealed class SettingsForm : DpiForm
         _body.Scrolled += Arrange;
         foreach (var input in new[] { _server, _rules })
             input.Box.GotFocus += (_, _) => _body.ScrollIntoView(input);
-        Activated += (_, _) => _hasActivated = true;
-        Deactivate += (_, _) => { if (_hasActivated && Enabled) Hide(); };
+        Activated += (_, _) => _dismissCheck.Stop();
+        VisibleChanged += (_, _) => { if (!Visible) _dismissCheck.Stop(); };
+        Deactivate += (_, _) => DismissAfterBlur();
+        _dismissCheck.Tick += (_, _) => DismissAfterBlur();
         FormClosing += (_, e) =>
         {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
@@ -109,9 +114,30 @@ internal sealed class SettingsForm : DpiForm
 
     public void ShowNearTray()
     {
+        _dismissCheck.Stop();
         PutOnScreen(Screen.PrimaryScreen, new Size(460, 760), popup: true);
-        if (!Visible) Show();
-        Activate();
+        _sinceOpen.Restart();
+        _opening = true;
+        try { ShowAndActivate(); }
+        finally { _opening = false; }
+    }
+
+    private void DismissAfterBlur()
+    {
+        if (!Visible || !Enabled)
+        {
+            _dismissCheck.Stop();
+            return;
+        }
+        // Opening the tray popup can transfer activation twice. Allow time
+        // to reach it and keep it open while the pointer is over the panel.
+        if (_opening || !PopupLayout.ShouldDismiss(_sinceOpen.ElapsedMilliseconds,
+                Bounds.Contains(Cursor.Position), MouseButtons != MouseButtons.None))
+        {
+            _dismissCheck.Start();
+            return;
+        }
+        Hide();
     }
 
     public void Render(ClientSettings settings, ClientStatus status, IReadOnlyList<Device> devices, IReadOnlyList<SourceSuggestion> sources)
@@ -415,7 +441,11 @@ internal sealed class SettingsForm : DpiForm
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _tips.Dispose();
+        if (disposing)
+        {
+            _dismissCheck.Dispose();
+            _tips.Dispose();
+        }
         base.Dispose(disposing);
     }
 }

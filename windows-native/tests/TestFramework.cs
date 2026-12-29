@@ -373,6 +373,8 @@ internal static class TestRunnerProgram
             return QualificationDriver.RunAsync().GetAwaiter().GetResult();
         if (args.Length == 2 && args[0] == "--qualification-clipboard")
             return QualificationDriver.RunClipboardWorker(args[1]);
+        if (args.Length == 2 && args[0] == "--panel-worker")
+            return PanelVisibilityTests.RunWorker(args[1]);
 
         if (args.Length > 0 && args[0] == "--isolated-station-host")
         {
@@ -420,6 +422,7 @@ internal static class TestRunnerProgram
         AuditAndCombinationTests.Register(registry);
         PlatformUnitTests.Register(registry);
         UiUnitTests.Register(registry);
+        PanelVisibilityTests.Register(registry);
         LoopbackAndClipboardIntegrationTests.Register(registry);
 
         int total = 0;

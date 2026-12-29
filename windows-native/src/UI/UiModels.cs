@@ -39,6 +39,9 @@ internal sealed record StartupOptions(string Directory, bool IsDefault)
 
 internal static class PopupLayout
 {
+    public static bool ShouldDismiss(long openMs, bool hovering, bool mouseDown) =>
+        !hovering && (mouseDown || openMs >= 3_000);
+
     public static Point Position(Rectangle workArea, Size size, int margin)
     {
         return new Point(

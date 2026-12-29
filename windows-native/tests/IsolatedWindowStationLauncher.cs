@@ -142,13 +142,15 @@ public sealed class IsolatedWindowStationSession : IDisposable
         string? arguments = null,
         int timeoutMs = 20_000,
         IReadOnlyDictionary<string, string?>? envOverrides = null,
-        string? workingDirectory = null)
+        string? workingDirectory = null,
+        bool startHidden = false)
     {
         var req = new JsonObject();
         req.Set("command", JsonValue.FromString("run"));
         req.Set("exe", JsonValue.FromString(executablePath));
         req.Set("args", JsonValue.FromString(arguments ?? string.Empty));
         req.Set("timeoutMs", JsonValue.FromNumber(timeoutMs));
+        if (startHidden) req.Set("startHidden", JsonValue.FromBool(true));
         if (!string.IsNullOrEmpty(workingDirectory))
         {
             req.Set("workDir", JsonValue.FromString(workingDirectory!));
@@ -305,6 +307,7 @@ public static class IsolatedWindowStationLauncher
     private const uint CREATE_SUSPENDED = 0x00000004u;
     private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400u;
     private const uint CREATE_NO_WINDOW = 0x08000000u;
+    private const int STARTF_USESHOWWINDOW = 0x00000001;
     private const int STARTF_USESTDHANDLES = 0x00000100;
     private const uint HANDLE_FLAG_INHERIT = 0x00000001u;
     private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x00002000u;
@@ -486,7 +489,8 @@ public static class IsolatedWindowStationLauncher
             {
                 cb = Marshal.SizeOf(typeof(STARTUPINFO)),
                 lpDesktop = desktopFullSpec,
-                dwFlags = STARTF_USESTDHANDLES,
+                dwFlags = STARTF_USESTDHANDLES | (req.GetBoolOrNull("startHidden") == true ? STARTF_USESHOWWINDOW : 0),
+                wShowWindow = 0, // SW_HIDE, only honored with STARTF_USESHOWWINDOW.
                 hStdInput = stdInRead,
                 hStdOutput = stdOutWrite,
                 hStdError = stdErrWrite

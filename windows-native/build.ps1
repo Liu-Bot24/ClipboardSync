@@ -75,7 +75,8 @@ $manifestPath = Join-Path $srcRoot 'app.manifest'
 $trayPng = Join-Path (Split-Path -Parent $PSScriptRoot) 'src\client\tray-icon-win.png'
 $appIco = Join-Path (Split-Path -Parent $PSScriptRoot) 'assets\ClipboardSync.ico'
 Write-Host "Compiling application -> $exeOut"
-& $csc @commonFlags @references "/win32manifest:$manifestPath" "/win32icon:$appIco" "/resource:$trayPng,ClipboardSync.TrayIcon.png" "/resource:$appIco,ClipboardSync.AppIcon.ico" '/target:winexe' "/out:$exeOut" @coreSources @uiSources
+$uiResources = @("/win32manifest:$manifestPath", "/resource:$trayPng,ClipboardSync.TrayIcon.png", "/resource:$appIco,ClipboardSync.AppIcon.ico")
+& $csc @commonFlags @references @uiResources "/win32icon:$appIco" '/target:winexe' "/out:$exeOut" @coreSources @uiSources
 if ($LASTEXITCODE -ne 0) {
     throw "Application compilation failed with exit code $LASTEXITCODE"
 }
@@ -88,7 +89,7 @@ if ($Test -or $Integration -or $E2E -or $Benchmark) {
     }
     $testExe = Join-Path $testBinDir 'ClipboardSync.Tests.exe'
     Write-Host "Compiling test runner -> $testExe"
-    & $csc @commonFlags @references '/target:exe' '/main:ClipboardSync.Tests.TestRunnerProgram' "/out:$testExe" @coreSources @uiSources @testSources
+    & $csc @commonFlags @references @uiResources '/target:exe' '/main:ClipboardSync.Tests.TestRunnerProgram' "/out:$testExe" @coreSources @uiSources @testSources
     if ($LASTEXITCODE -ne 0) {
         throw "Test compilation failed with exit code $LASTEXITCODE"
     }

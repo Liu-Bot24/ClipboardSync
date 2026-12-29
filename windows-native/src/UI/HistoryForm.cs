@@ -101,9 +101,7 @@ internal sealed class HistoryForm : DpiForm
             PutOnScreen(Screen.FromPoint(Cursor.Position), new Size(720, 640), popup: false);
             _placed = true;
         }
-        if (!Visible) Show();
-        if (WindowState == FormWindowState.Minimized) WindowState = FormWindowState.Normal;
-        Activate();
+        ShowAndActivate();
         _list.Focus();
     }
 
